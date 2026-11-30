@@ -21,7 +21,7 @@ import {
   XLogoIcon,
 } from "@phosphor-icons/react";
 
-import Header from "@/app/components/header";
+import Header, { type HeaderVariant } from "@/app/components/header";
 import { Avatar } from "@/app/components/ui/avatar";
 import { CoverPicker, coverPosition } from "@/app/components/cover-picker";
 import { ProfileBadges } from "@/app/components/badges";
@@ -94,7 +94,7 @@ const TAB_ALIASES: Record<string, TabId> = { diario: "filmes", favoritos: "perfi
 
 const FILMS_PER_PAGE = 48; // Filmes e Watchlist: 8 linhas de 6 (12 de 4, 16 de 3 no celular)
 const REVIEWS_PER_PAGE = 20;
-const RECENT_FILMS = 5; // uma linha, alinhada com os 5 favoritos
+const RECENT_FILMS = 6; // no celular cabem 6 (3×2); no desktop o 6º fica escondido para alinhar com os 5 favoritos
 const RECENT_REVIEWS = 3;
 const SIDE_LISTS = 3; // listas na coluna lateral do Perfil
 
@@ -124,22 +124,31 @@ const fetchSavedLists = () => getSavedLists();
 const fetchRecentReviews = (username: string) => fetchDiaryPage(`${username}|tudo|1`, RECENT_REVIEWS, true);
 
 export default function ProfilePage() {
+  return <ProfileView />;
+}
+
+/**
+ * O perfil inteiro. A rota /teste-header reaproveita com o header transparente e um username
+ * explícito (lá não existe o segmento [username] da URL).
+ */
+export function ProfileView({ username: usernameProp, headerVariant }: { username?: string; headerVariant?: HeaderVariant } = {}) {
   // useSearchParams precisa de Suspense para o build estático do Next
   return (
     // relative + isolate: a cena do filme favorito fica atrás do perfil inteiro, de ponta a ponta
     <div className="relative isolate min-h-screen bg-background text-foreground font-sans">
-      <Header />
+      <Header variant={headerVariant} />
       <main className="pt-28 sm:pt-32 pb-24 px-6 max-w-[1100px] mx-auto">
         <Suspense fallback={<Loading />}>
-          <Profile />
+          <Profile username={usernameProp} />
         </Suspense>
       </main>
     </div>
   );
 }
 
-function Profile() {
-  const { username } = useParams<{ username: string }>();
+function Profile({ username: usernameProp }: { username?: string } = {}) {
+  const params = useParams<{ username: string }>();
+  const username = usernameProp || params.username;
   const searchParams = useSearchParams();
   const router = useRouter();
   const pathname = usePathname();
@@ -495,7 +504,14 @@ function Profile() {
                   {!recentEntries ? (
                     <Loading />
                   ) : recentEntries.length > 0 ? (
-                    <MovieGrid variant="five" items={recentEntries.map(recentGridItem)} />
+                    <MovieGrid
+                      variant="five"
+                      items={recentEntries.map((entry, index) => ({
+                        ...recentGridItem(entry),
+                        // no celular cabem 6 (3×2); no desktop mantém 5, alinhado com os favoritos
+                        className: index === RECENT_FILMS - 1 ? "sm:hidden" : undefined,
+                      }))}
+                    />
                   ) : (
                     <Empty isMe={isMe} me="Você ainda não registrou nenhum filme ou série." other={`${user.name} ainda não registrou nenhum filme ou série.`} />
                   )}

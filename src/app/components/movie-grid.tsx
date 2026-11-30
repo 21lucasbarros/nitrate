@@ -27,6 +27,8 @@ export interface MovieGridItem {
   subtitle?: React.ReactNode;
   /** troca a navegação do clique por uma ação (o href continua valendo para abrir em nova aba) */
   onOpen?: () => void;
+  /** classes extras no <li> (ex.: esconder um item só no desktop) */
+  className?: string;
 }
 
 interface MovieGridProps {
@@ -57,9 +59,9 @@ export function MovieGrid({ items, variant = "default", showTitles = false }: Mo
 
   return (
     <ul className={`grid ${cols} gap-x-3 gap-y-5 sm:gap-x-4`}>
-      {items.map(({ movie, href, rating, liked, rewatch, watchCount = 1, reviewHref, caption, badge, subtitle, onOpen }, index) => (
+      {items.map(({ movie, href, rating, liked, rewatch, watchCount = 1, reviewHref, caption, badge, subtitle, onOpen, className }, index) => (
         // o mesmo filme pode aparecer mais de uma vez no diário (reassistido)
-        <li key={`${movie.id}-${index}`}>
+        <li key={`${movie.id}-${index}`} className={className}>
           <Link
             href={href ?? filmHref(movie)}
             onClick={(e) => {
