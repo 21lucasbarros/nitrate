@@ -1,4 +1,5 @@
 import type { Badge, UserSummary } from "./user";
+import type { Achievement } from "@/types/person";
 
 // Espelha AdminStatsDTO
 export interface AdminStats {
@@ -42,4 +43,10 @@ export interface AdminDay {
 export interface BadgeAward {
   user: UserSummary;
   badge: Badge;
+}
+
+// Espelha AdminAchievementAwardDTO
+export interface AchievementAward {
+  user: UserSummary;
+  achievement: Achievement;
 }

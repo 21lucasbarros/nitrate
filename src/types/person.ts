@@ -54,13 +54,27 @@ export interface PersonProgress {
 }
 
 // Espelha AchievementDTO: conquista do perfil
+export type AchievementType = "FILMOGRAFIA_COMPLETA" | "MAIOR_FAN" | "MAIOR_FAN_USUARIO";
+
 export interface Achievement {
   id: number;
-  type: "FILMOGRAFIA_COMPLETA";
-  person: { tmdbId: number; name: string; profilePath: string | null; slug: string | null };
+  type: AchievementType;
+  person: {
+    tmdbId: number | null; // nulo quando o assunto é uma conta do Nitrate
+    name: string;
+    profilePath: string | null;
+    slug: string | null;
+    username?: string | null; // preenchido quando o assunto é um usuário do Nitrate
+    avatar?: string | null; // foto do usuário, nesse caso
+  };
   films: number; // quantos filmes eram quando foi conquistada
   hidden: boolean; // só a dona recebe as ocultas
   achievedAt: string;
+}
+
+/** "Maior fã" de uma pessoa do TMDB ou de uma conta do Nitrate */
+export function isSuperfan(type: AchievementType): boolean {
+  return type === "MAIOR_FAN" || type === "MAIOR_FAN_USUARIO";
 }
 
 // Espelha FavoritePeopleDTO: as duas listas, cada uma em ordem

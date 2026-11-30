@@ -3,7 +3,7 @@
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import { CircleNotchIcon, StarIcon, TrophyIcon } from "@phosphor-icons/react";
+import { CircleNotchIcon, CrownIcon, StarIcon, TrophyIcon } from "@phosphor-icons/react";
 
 import Header from "@/app/components/header";
 import { MovieGrid } from "@/app/components/movie-grid";
@@ -13,7 +13,7 @@ import { ApiError } from "@/lib/api-client";
 import { useAuth } from "@/lib/auth-context";
 import { useFetch } from "@/lib/hooks/use-fetch";
 import { getPerson, getPersonProgress } from "@/lib/services/person-service";
-import { departmentLabel, type PersonCredit, type PersonDetail, type PersonProgress } from "@/types/person";
+import { departmentLabel, isSuperfan, type PersonCredit, type PersonDetail, type PersonProgress } from "@/types/person";
 import { shortDate } from "@/utils/format";
 import { movieHref } from "@/utils/movie-link";
 import { seriesHref } from "@/utils/series-link";
@@ -192,17 +192,24 @@ function progressStat(progress: PersonProgress, username: string | null): Stat {
   const { watched, total, achievement } = progress;
   const percent = Math.floor((watched / total) * 100);
   const complete = watched >= total;
+  const superfan = achievement ? isSuperfan(achievement.type) : false;
   return {
-    label: complete ? "filmografia completa" : `você viu ${watched} de ${total}`,
+    label: complete ? (superfan ? "maior fã" : "filmografia completa") : `você viu ${watched} de ${total}`,
     value: `${percent}%`,
     icon: complete ? (
-      <TrophyIcon size={20} weight="fill" className="text-brand-orange" />
+      superfan ? (
+        <CrownIcon size={20} weight="fill" className="text-amber-300" />
+      ) : (
+        <TrophyIcon size={20} weight="fill" className="text-brand-orange" />
+      )
     ) : (
       <ProgressRing value={watched / total} />
     ),
     href: achievement && username ? `/u/${username}?tab=conquistas` : undefined,
     title: complete
-      ? `Você viu todos os ${total} filmes já lançados`
+      ? superfan
+        ? `Você viu todos os ${total} filmes já lançados e ganhou a conquista de maior fã`
+        : `Você viu todos os ${total} filmes já lançados`
       : `Você viu ${watched} dos ${total} filmes já lançados`,
   };
 }

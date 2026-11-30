@@ -6,6 +6,7 @@ import {
   ArrowsClockwiseIcon,
   CheckIcon,
   CircleNotchIcon,
+  CrownIcon,
   GlobeHemisphereWestIcon,
   LockSimpleIcon,
   PencilSimpleIcon,
@@ -21,6 +22,7 @@ import { listHref } from "@/app/components/list-card";
 import { ListEditor } from "@/app/components/list-editor";
 import { DeleteConfirmBar } from "@/app/components/ui/delete-confirm-bar";
 import { Avatar } from "@/app/components/ui/avatar";
+import { PersonPhoto } from "@/app/components/ui/person-photo";
 import { SectionHeading } from "@/app/components/ui/section-heading";
 import { SearchInput } from "@/app/components/ui/search-input";
 import { ApiError } from "@/lib/api-client";
@@ -29,26 +31,33 @@ import { useDebouncedValue } from "@/lib/hooks/use-debounced-value";
 import { useFetch } from "@/lib/hooks/use-fetch";
 import {
   awardBadge,
+  awardSuperfan,
+  awardSuperfanUser,
   createOfficialList,
   deleteOfficialList,
+  getAchievementAwards,
   getAdminStats,
   getBadgeAwards,
   getBadgeCatalog,
   getOfficialListAdmin,
   getOfficialListsAdmin,
   getUserBadges,
+  revokeAchievement,
   revokeBadge,
   updateOfficialList,
 } from "@/lib/services/admin-service";
+import { getUserAchievements, searchPeople } from "@/lib/services/person-service";
 import { searchUsers } from "@/lib/services/user-service";
 import type { AdminDay, AdminStats } from "@/lib/types/admin";
 import type { MovieList, MovieListRequest } from "@/lib/types/list";
 import type { Badge, UserSummary } from "@/lib/types/user";
+import { isSuperfan, type PersonSummary } from "@/types/person";
 import { timeAgo } from "@/utils/format";
 
 const TABS = [
   { id: "geral", label: "Visão geral" },
   { id: "selos", label: "Selos" },
+  { id: "conquistas", label: "Conquistas" },
   { id: "listas", label: "Listas do Nitrate" },
 ] as const;
 
@@ -63,6 +72,7 @@ const input =
 const fetchStats = () => getAdminStats();
 const fetchCatalog = () => getBadgeCatalog();
 const fetchAwards = () => getBadgeAwards();
+const fetchAchievementAwards = () => getAchievementAwards();
 const fetchOfficialLists = () => getOfficialListsAdmin();
 
 // o editor de listas salva na conta do Nitrate em vez da de quem está logado
@@ -106,7 +116,7 @@ export default function AdminPage() {
               ))}
             </div>
             <section role="tabpanel" className="pt-8">
-              {tab === "geral" ? <Overview /> : tab === "selos" ? <Badges /> : <OfficialLists />}
+              {tab === "geral" ? <Overview /> : tab === "selos" ? <Badges /> : tab === "conquistas" ? <Achievements /> : <OfficialLists />}
             </section>
           </>
         )}
@@ -575,6 +585,344 @@ function BadgeForm({
         )}
       </div>
     </form>
+  );
+}
+
+/* ------------------------------------------------------------------ conquistas */
+
+function Achievements() {
+  const awards = useFetch("1", fetchAchievementAwards);
+  const [selected, setSelected] = useState<UserSummary | null>(null);
+  const [revoking, setRevoking] = useState<number | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  const remove = async (id: number) => {
+    setRevoking(id);
+    setError(null);
+    try {
+      await revokeAchievement(id);
+      awards.reload();
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "Não foi possível remover. Tente novamente.");
+    } finally {
+      setRevoking(null);
+    }
+  };
+
+  return (
+    <div className="grid gap-12 lg:grid-cols-[minmax(0,1fr)_340px] lg:gap-10">
+      <div className="min-w-0">
+        <SectionHeading title="Dar conquista de maior fã" />
+        {selected ? (
+          <SuperfanEditor key={selected.username} user={selected} onClose={() => setSelected(null)} onChange={awards.reload} />
+        ) : (
+          <UserPicker onPick={setSelected} />
+        )}
+      </div>
+
+      <aside className="min-w-0">
+        <SectionHeading title="Conquistas concedidas" count={awards.data?.length} />
+        {error && (
+          <p role="alert" className="mb-3 flex items-center gap-2 text-sm text-brand-crimson">
+            <WarningIcon size={16} /> {error}
+          </p>
+        )}
+        {!awards.data ? (
+          awards.error ? <ErrorMessage error={awards.error} onRetry={awards.reload} /> : <Loading />
+        ) : awards.data.length === 0 ? (
+          <p className="text-sm text-brand-slate">Nenhuma conquista concedida ainda.</p>
+        ) : (
+          <ul className="flex flex-col gap-1">
+            {awards.data.map(({ user, achievement }) => (
+              <li key={achievement.id} className="flex items-center gap-3 py-2">
+                <Avatar name={user.name} username={user.username} avatar={user.avatar} size="sm" />
+                <Link href={`/u/${user.username}?tab=conquistas`} className="min-w-0 flex-1 group">
+                  <span className="block truncate text-sm font-medium group-hover:text-brand-orange transition-colors">
+                    {user.name}
+                  </span>
+                  <span className="block truncate text-xs text-brand-slate">
+                    {isSuperfan(achievement.type) ? "Maior fã" : "Filmografia completa"} de{" "}
+                    {achievement.person.username ? `@${achievement.person.username}` : achievement.person.name}
+                  </span>
+                </Link>
+                <button
+                  type="button"
+                  onClick={() => remove(achievement.id)}
+                  disabled={revoking === achievement.id}
+                  aria-label={`Remover a conquista de ${user.name}`}
+                  title="Remover conquista"
+                  className="p-2 rounded-md text-brand-slate hover:text-brand-crimson hover:bg-brand-crimson/10 disabled:opacity-50 transition-colors"
+                >
+                  {revoking === achievement.id ? <CircleNotchIcon size={15} className="animate-spin" /> : <TrashIcon size={15} />}
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+      </aside>
+    </div>
+  );
+}
+
+type SuperfanMode = "person" | "user";
+
+function SuperfanEditor({ user, onClose, onChange }: { user: UserSummary; onClose: () => void; onChange: () => void }) {
+  const owned = useFetch(user.username, getUserAchievements);
+  const [mode, setMode] = useState<SuperfanMode>("person");
+  const [query, setQuery] = useState("");
+  const [person, setPerson] = useState<PersonSummary | null>(null);
+  const [fanOf, setFanOf] = useState<UserSummary | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [revoking, setRevoking] = useState<number | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const debounced = useDebouncedValue(query.trim(), 250);
+
+  const personResults = useFetch(mode === "person" && debounced.length >= 2 ? debounced : null, searchPeople);
+  const userResults = useFetch(mode === "user" && debounced.length >= 2 ? debounced : null, searchUsers);
+  const results = mode === "person" ? personResults : userResults;
+
+  const selected = mode === "person" ? person : fanOf;
+
+  const switchMode = (next: SuperfanMode) => {
+    setMode(next);
+    setPerson(null);
+    setFanOf(null);
+    setQuery("");
+    setError(null);
+  };
+
+  const grant = async () => {
+    if (mode === "person" && !person) return;
+    if (mode === "user" && !fanOf) return;
+    setBusy(true);
+    setError(null);
+    try {
+      if (mode === "person") {
+        await awardSuperfan(user.username, String(person!.tmdbId));
+      } else {
+        await awardSuperfanUser(user.username, fanOf!.username);
+      }
+      setPerson(null);
+      setFanOf(null);
+      setQuery("");
+      owned.reload();
+      onChange();
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "Não foi possível conceder. Tente novamente.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const remove = async (id: number) => {
+    setRevoking(id);
+    setError(null);
+    try {
+      await revokeAchievement(id);
+      owned.reload();
+      onChange();
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "Não foi possível remover. Tente novamente.");
+    } finally {
+      setRevoking(null);
+    }
+  };
+
+  return (
+    <div>
+      <div className="flex items-center gap-3 rounded-lg bg-surface ring-1 ring-foreground/5 p-3">
+        <Avatar name={user.name} username={user.username} avatar={user.avatar} size="md" />
+        <div className="min-w-0 flex-1">
+          <Link href={`/u/${user.username}`} className="block truncate font-medium hover:text-brand-orange">{user.name}</Link>
+          <p className="truncate text-xs text-brand-slate">@{user.username}</p>
+        </div>
+        <button onClick={onClose} aria-label="Escolher outra pessoa" title="Escolher outra pessoa" className="p-2 text-brand-slate hover:text-foreground">
+          <XIcon size={16} />
+        </button>
+      </div>
+
+      <div className="mt-6">
+        <p className="text-sm text-brand-slate">De quem essa pessoa é o maior fã?</p>
+
+        <div role="tablist" aria-label="Tipo de ídolo" className="mt-3 inline-flex gap-0.5 rounded-md p-0.5 ring-1 ring-foreground/10">
+          {(
+            [
+              { id: "person", label: "Pessoa do cinema" },
+              { id: "user", label: "Usuário do Nitrate" },
+            ] as const
+          ).map((t) => (
+            <button
+              key={t.id}
+              role="tab"
+              aria-selected={mode === t.id}
+              onClick={() => switchMode(t.id)}
+              className={`px-3 py-1.5 rounded text-xs font-semibold transition-colors ${mode === t.id ? "bg-surface text-foreground shadow-sm" : "text-brand-slate hover:text-foreground"}`}
+            >
+              {t.label}
+            </button>
+          ))}
+        </div>
+
+        {selected ? (
+          <div className="mt-3 flex items-center gap-3 rounded-lg ring-1 ring-amber-300/35 bg-gradient-to-br from-amber-300/10 to-surface p-3">
+            {mode === "person" ? (
+              <PersonPhoto name={person!.name} profilePath={person!.profilePath} sizes="56px" className="w-14" />
+            ) : (
+              <Avatar name={fanOf!.name} username={fanOf!.username} avatar={fanOf!.avatar} size="md" />
+            )}
+            <div className="min-w-0 flex-1">
+              <p className="truncate text-sm font-semibold">{mode === "person" ? person!.name : fanOf!.name}</p>
+              {mode === "person" ? (
+                person!.knownFor.length > 0 && <p className="truncate text-xs text-brand-slate">{person!.knownFor.join(" · ")}</p>
+              ) : (
+                <p className="truncate text-xs text-brand-slate">@{fanOf!.username}</p>
+              )}
+            </div>
+            <button
+              type="button"
+              onClick={() => (mode === "person" ? setPerson(null) : setFanOf(null))}
+              className="text-xs text-brand-slate hover:text-foreground"
+            >
+              Trocar
+            </button>
+          </div>
+        ) : (
+          <>
+            <div className="mt-3">
+              <SearchInput
+                autoFocus
+                value={query}
+                onChange={setQuery}
+                pending={results.loading}
+                label={mode === "person" ? "Buscar ator ou diretor" : "Buscar usuário do Nitrate"}
+                placeholder={mode === "person" ? "Buscar pelo nome" : "Buscar pelo nome ou @"}
+              />
+            </div>
+            {debounced.length >= 2 && (
+              <div className="mt-3">
+                {!results.data ? (
+                  results.error ? <ErrorMessage error={results.error} onRetry={results.reload} /> : <Loading />
+                ) : results.data.length === 0 ? (
+                  <p className="py-4 text-sm text-brand-slate">Ninguém encontrado com “{debounced}”.</p>
+                ) : (
+                  <ul className="flex flex-col">
+                    {mode === "person"
+                      ? (personResults.data ?? []).map((p) => (
+                          <li key={p.tmdbId}>
+                            <button
+                              onClick={() => setPerson(p)}
+                              className="w-full flex items-center gap-3 rounded-md px-2 py-2 -mx-2 text-left hover:bg-surface transition-colors"
+                            >
+                              <PersonPhoto name={p.name} profilePath={p.profilePath} sizes="36px" className="w-9" />
+                              <span className="min-w-0">
+                                <span className="block truncate text-sm font-medium">{p.name}</span>
+                                {p.knownFor.length > 0 && (
+                                  <span className="block truncate text-xs text-brand-slate">{p.knownFor.join(" · ")}</span>
+                                )}
+                              </span>
+                            </button>
+                          </li>
+                        ))
+                      : (userResults.data ?? []).map((u) => (
+                          <li key={u.username}>
+                            <button
+                              onClick={() => setFanOf(u)}
+                              className="w-full flex items-center gap-3 rounded-md px-2 py-2 -mx-2 text-left hover:bg-surface transition-colors"
+                            >
+                              <Avatar name={u.name} username={u.username} avatar={u.avatar} size="sm" />
+                              <span className="min-w-0">
+                                <span className="block truncate text-sm font-medium">{u.name}</span>
+                                <span className="block truncate text-xs text-brand-slate">@{u.username}</span>
+                              </span>
+                            </button>
+                          </li>
+                        ))}
+                  </ul>
+                )}
+              </div>
+            )}
+            {debounced.length < 2 && (
+              <p className="mt-3 text-sm text-brand-slate/70">
+                {mode === "person"
+                  ? "Encontre a pessoa e dê a conquista “Maior fã” de carteirinha."
+                  : "Encontre a conta e dê a conquista de maior fã de @alguém."}
+              </p>
+            )}
+          </>
+        )}
+
+        {error && (
+          <p role="alert" className="mt-4 flex items-center gap-2 text-sm text-brand-crimson">
+            <WarningIcon size={16} /> {error}
+          </p>
+        )}
+
+        <div className="mt-5">
+          <button
+            type="button"
+            onClick={grant}
+            disabled={!selected || busy}
+            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-md bg-brand-btn text-brand-btn-text text-sm font-semibold hover:bg-brand-btn/90 disabled:opacity-60 transition-colors"
+          >
+            <CrownIcon size={15} weight="fill" /> {busy ? "Concedendo…" : "Dar a conquista de maior fã"}
+          </button>
+        </div>
+      </div>
+
+      <div className="mt-8">
+        <p className="text-xs font-bold tracking-[0.15em] uppercase text-brand-slate/60">Conquistas de @{user.username}</p>
+        {!owned.data ? (
+          owned.error ? <ErrorMessage error={owned.error} onRetry={owned.reload} /> : <Loading />
+        ) : owned.data.length === 0 ? (
+          <p className="mt-3 text-sm text-brand-slate">Ainda não tem nenhuma.</p>
+        ) : (
+          <ul className="mt-3 flex flex-col divide-y divide-foreground/5">
+            {owned.data.map((achievement) => {
+              const subjectIsUser = Boolean(achievement.person.username);
+              return (
+                <li key={achievement.id} className="flex items-center gap-3 py-2.5">
+                  {subjectIsUser ? (
+                    <Avatar
+                      name={achievement.person.name}
+                      username={achievement.person.username!}
+                      avatar={achievement.person.avatar}
+                      size="sm"
+                    />
+                  ) : (
+                    <PersonPhoto
+                      name={achievement.person.name}
+                      profilePath={achievement.person.profilePath}
+                      sizes="36px"
+                      className={`w-9 ${achievement.hidden ? "opacity-40" : ""}`}
+                    />
+                  )}
+                  <div className="min-w-0 flex-1">
+                    <p className={`truncate text-sm font-medium ${achievement.hidden ? "opacity-50" : ""}`}>
+                      {subjectIsUser ? `@${achievement.person.username}` : achievement.person.name}
+                    </p>
+                    <p className="text-xs text-brand-slate">
+                      {isSuperfan(achievement.type) ? "Maior fã" : "Filmografia completa"}
+                      {achievement.films > 0 ? ` · ${achievement.films} filmes` : ""}
+                      {achievement.hidden ? " · fora do perfil" : ""}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => remove(achievement.id)}
+                    disabled={revoking === achievement.id}
+                    aria-label={`Remover a conquista de ${achievement.person.name}`}
+                    title="Remover conquista"
+                    className="p-2 rounded-md text-brand-slate hover:text-brand-crimson hover:bg-brand-crimson/10 disabled:opacity-50 transition-colors"
+                  >
+                    {revoking === achievement.id ? <CircleNotchIcon size={15} className="animate-spin" /> : <TrashIcon size={15} />}
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </div>
+    </div>
   );
 }
 

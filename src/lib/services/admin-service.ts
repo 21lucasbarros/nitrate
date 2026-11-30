@@ -1,6 +1,7 @@
 import { apiFetch } from "../api-client";
-import type { AdminStats, BadgeAward } from "../types/admin";
+import type { AchievementAward, AdminStats, BadgeAward } from "../types/admin";
 import type { MovieList, MovieListRequest } from "../types/list";
+import type { Achievement } from "@/types/person";
 import type { Badge } from "../types/user";
 
 export function getAdminStats(): Promise<AdminStats> {
@@ -32,6 +33,31 @@ export function revokeBadge(username: string, type: string): Promise<void> {
   return apiFetch<void>(`/admin/users/${encodeURIComponent(username)}/badges/${encodeURIComponent(type)}`, {
     method: "DELETE",
   });
+}
+
+/** conquistas concedidas à mão, da mais recente para a mais antiga */
+export function getAchievementAwards(): Promise<AchievementAward[]> {
+  return apiFetch<AchievementAward[]>("/admin/achievements");
+}
+
+/** concede a "Maior fã" de uma pessoa; `person` é o slug ou o id do TMDB */
+export function awardSuperfan(username: string, person: string): Promise<Achievement> {
+  return apiFetch<Achievement>(`/admin/users/${encodeURIComponent(username)}/achievements/MAIOR_FAN`, {
+    method: "PUT",
+    body: JSON.stringify({ subject: person }),
+  });
+}
+
+/** concede a "Maior fã" de uma conta do Nitrate; `user` é o @ */
+export function awardSuperfanUser(username: string, user: string): Promise<Achievement> {
+  return apiFetch<Achievement>(`/admin/users/${encodeURIComponent(username)}/achievements/MAIOR_FAN_USUARIO`, {
+    method: "PUT",
+    body: JSON.stringify({ subject: user }),
+  });
+}
+
+export function revokeAchievement(id: number): Promise<void> {
+  return apiFetch<void>(`/admin/achievements/${id}`, { method: "DELETE" });
 }
 
 /** listas do Nitrate: todas, inclusive as privadas (rascunhos) */
