@@ -44,15 +44,30 @@ export function filtersFromUrl(params: URLSearchParams): CatalogFilters {
   };
 }
 
-/** grava na URL da página só o que foge do padrão; o resto da query (ex.: ?q=) fica como está */
+/** grava na URL da página só o que foge do padrão; o resto da query (ex.: ?q=) fica como está.
+ *  Mudar os filtros volta para a página 1 */
 export function filtersToUrl(filters: CatalogFilters, current: URLSearchParams): string {
   const params = new URLSearchParams(current);
   // "decada" saiu dos filtros: some de links antigos na primeira mudança
-  for (const key of ["genero", "decada", "tmdb", "nitrate", "ordem"]) params.delete(key);
+  for (const key of ["genero", "decada", "tmdb", "nitrate", "ordem", "pagina"]) params.delete(key);
   filters.genres.forEach((genre) => params.append("genero", genre));
   if (filters.minTmdb !== null) params.set("tmdb", String(filters.minTmdb));
   if (filters.minNitrate !== null) params.set("nitrate", String(filters.minNitrate));
   if (filters.sort !== "padrao") params.set("ordem", filters.sort);
+  return params.toString();
+}
+
+/** a página do catálogo na URL (?pagina=3): voltar no navegador volta para ela. Sem ou inválida, é a 1 */
+export function pageFromUrl(params: URLSearchParams): number {
+  const page = Number(params.get("pagina"));
+  return Number.isInteger(page) && page > 1 ? page : 1;
+}
+
+/** troca só a página, mantendo os filtros; a 1 não aparece na URL */
+export function pageToUrl(page: number, current: URLSearchParams): string {
+  const params = new URLSearchParams(current);
+  if (page > 1) params.set("pagina", String(page));
+  else params.delete("pagina");
   return params.toString();
 }
 

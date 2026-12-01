@@ -13,7 +13,7 @@ import { cachedFetcher } from "@/lib/cache";
 import { CatalogFilters } from "@/app/components/catalog-filters";
 import { CatalogSearch, searchAllHref } from "@/app/components/catalog-search";
 import { GuidedPickBanner } from "@/app/components/guided-pick";
-import { filtersFromUrl, filtersKey, filtersToUrl, hasFilters, type CatalogFilters as Filters } from "@/lib/catalog-filters";
+import { filtersFromUrl, filtersKey, filtersToUrl, hasFilters, pageFromUrl, pageToUrl, type CatalogFilters as Filters } from "@/lib/catalog-filters";
 import { SectionHeading } from "@/app/components/ui/section-heading";
 import type { Movie, MovieSearchResult } from "@/types/movie";
 import { movieHref } from "@/utils/movie-link";
@@ -54,17 +54,15 @@ function Movies() {
   const filters = filtersFromUrl(params);
   const filterKey = filtersKey(filters);
   const filtering = hasFilters(filters);
-  // a página volta para a 1 sempre que os filtros mudam
-  const [pageState, setPageState] = useState({ filterKey, page: 1 });
-  const catalogPage = pageState.filterKey === filterKey ? pageState.page : 1;
-  const setCatalogPage = (page: number) => setPageState({ filterKey, page });
+  // a página também fica na URL, e cada troca de página ou de filtro entra no histórico:
+  // voltar no navegador volta para a página e os filtros de antes (mudar os filtros volta para a 1)
+  const catalogPage = pageFromUrl(params);
+  const navigate = (qs: string) => router.push(qs ? `${pathname}?${qs}` : pathname, { scroll: false });
+  const setCatalogPage = (page: number) => navigate(pageToUrl(page, new URLSearchParams(params)));
   const catalog = useFetch(isSearching ? null : `${catalogPage}|${filterKey}`, fetchCatalog);
   const genres = useFetch("genres", fetchGenres);
   const trending = useFetch(isSearching || filtering ? null : "trending", fetchTrending);
-  const setFilters = (next: Filters) => {
-    const qs = filtersToUrl(next, new URLSearchParams(params));
-    router.replace(qs ? `${pathname}?${qs}` : pathname, { scroll: false });
-  };
+  const setFilters = (next: Filters) => navigate(filtersToUrl(next, new URLSearchParams(params)));
   const searchKey = debouncedQuery.length >= MIN_QUERY ? debouncedQuery : null;
   const search = useFetch(searchKey, searchMovies);
   // enquanto o debounce não "alcançou" o que foi digitado, também conta como carregando
