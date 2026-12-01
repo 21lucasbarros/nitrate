@@ -152,16 +152,16 @@ function Story({ retro }: { retro: Retrospective }) {
             {topSeries && (
               <div style={{ display: "flex", flexDirection: "column", flex: 1, minWidth: 0 }}>
                 <span style={{ fontSize: 30, color: "rgba(249,249,248,0.6)" }}>Série do mês</span>
+                {/* nome longo quebra em até duas linhas; só passando disso ganha reticências */}
                 <span
                   style={{
-                    fontSize: topSeries.series.name.length > 18 ? 44 : 56,
+                    display: "block",
+                    fontSize: topSeries.series.name.length > 36 ? 38 : topSeries.series.name.length > 18 ? 44 : 56,
                     fontWeight: 600,
                     color: ORANGE,
-                    letterSpacing: -2,
+                    letterSpacing: -1.5,
                     lineHeight: 1.1,
-                    overflow: "hidden",
-                    whiteSpace: "nowrap",
-                    textOverflow: "ellipsis",
+                    lineClamp: 2,
                   }}
                 >
                   {topSeries.series.name}
