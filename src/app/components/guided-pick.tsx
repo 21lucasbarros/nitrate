@@ -31,6 +31,7 @@ import {
   NO_ANSWERS,
   STYLES,
   findPicks,
+  genreLabel,
   type PickAnswers,
   type PickKind,
   type PickOutcome,
@@ -310,9 +311,10 @@ function GenrePicker({ genres, selected, onChange }: { genres: string[] | undefi
   if (!genres) return <p className="text-sm text-brand-slate/60">Carregando gêneros…</p>;
   if (genres.length === 0) return <p className="text-sm text-brand-slate/60">Nenhum gênero no catálogo ainda.</p>;
   const toggle = (genre: string) => onChange(selected.includes(genre) ? selected.filter((g) => g !== genre) : [...selected, genre]);
+  const sorted = [...genres].sort((a, b) => genreLabel(a).localeCompare(genreLabel(b), "pt-BR"));
   return (
     <div className="flex flex-wrap gap-1.5">
-      {genres.map((genre) => {
+      {sorted.map((genre) => {
         const isSelected = selected.includes(genre);
         return (
           <button
@@ -326,7 +328,7 @@ function GenrePicker({ genres, selected, onChange }: { genres: string[] | undefi
             }`}
           >
             {isSelected && <CheckIcon size={12} weight="bold" />}
-            {genre}
+            {genreLabel(genre)}
           </button>
         );
       })}
@@ -339,7 +341,7 @@ function answerChips(answers: PickAnswers): string[] {
   const label = (options: readonly { id: string; label: string }[], id: string | null) => options.find((o) => o.id === id)?.label;
   return [
     label(MOODS, answers.mood),
-    ...answers.genres,
+    ...answers.genres.map(genreLabel),
     answers.company !== "sozinho" ? label(COMPANIES, answers.company) : undefined,
     label(STYLES, answers.style),
   ].filter((chip): chip is string => Boolean(chip));
@@ -456,7 +458,7 @@ function Results({ kind, answers, outcome, offset, onMore, onRestart }: {
                 {featured.rating.toFixed(1)}
               </span>
             ) : null}
-            {featured.tags.length > 0 && <span>{featured.tags.join(" · ")}</span>}
+            {featured.tags.length > 0 && <span>{featured.tags.map(genreLabel).join(" · ")}</span>}
           </p>
           {featured.overview && (
             <div className="mt-2.5 mb-4 hidden sm:block">

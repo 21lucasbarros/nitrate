@@ -77,6 +77,11 @@ const PER_QUERY = 20; // de cada busca, só o começo (o mais bem ordenado) entr
 const MAX_QUERIES = 6;
 export const MIN_RESULTS = 6;
 
+// o TMDB em português chama o suspense de "Thriller": na tela vira "Suspense", mas a busca
+// continua com o nome do catálogo
+const GENRE_LABELS: Record<string, string> = { Thriller: "Suspense" };
+export const genreLabel = (genre: string) => GENRE_LABELS[genre] ?? genre;
+
 const normalize = (text: string) => text.normalize("NFD").replace(/\p{Diacritic}/gu, "").toLowerCase();
 
 /** os gêneros do catálogo que casam com algum dos pedaços */
