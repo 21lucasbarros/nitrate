@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { ArrowsClockwiseIcon, ChatTextIcon, HeartIcon } from "@phosphor-icons/react";
+import { ArrowsClockwiseIcon, ChatTextIcon, EyeIcon, HeartIcon } from "@phosphor-icons/react";
 import { toRating } from "@/utils/rating";
 import { filmHref } from "@/utils/movie-link";
 import { StarRating } from "./ui/star-rating";
@@ -23,6 +23,8 @@ export interface MovieGridItem {
   caption?: React.ReactNode;
   /** selo no canto do pôster (nota, "Em breve"...) */
   badge?: React.ReactNode;
+  /** quem está vendo já assistiu: olho no canto direito do pôster */
+  watched?: boolean;
   /** linha abaixo do título, com showTitles (personagem, função...) */
   subtitle?: React.ReactNode;
   /** troca a navegação do clique por uma ação (o href continua valendo para abrir em nova aba) */
@@ -59,7 +61,7 @@ export function MovieGrid({ items, variant = "default", showTitles = false }: Mo
 
   return (
     <ul className={`grid ${cols} gap-x-3 gap-y-5 sm:gap-x-4`}>
-      {items.map(({ movie, href, rating, liked, rewatch, watchCount = 1, reviewHref, caption, badge, subtitle, onOpen, className }, index) => (
+      {items.map(({ movie, href, rating, liked, rewatch, watchCount = 1, reviewHref, caption, badge, watched, subtitle, onOpen, className }, index) => (
         // o mesmo filme pode aparecer mais de uma vez no diário (reassistido)
         <li key={`${movie.id}-${index}`} className={className}>
           <Link
@@ -83,6 +85,19 @@ export function MovieGrid({ items, variant = "default", showTitles = false }: Mo
               {badge && (
                 <span className="pointer-events-none absolute top-1.5 left-1.5 inline-flex items-center gap-1 h-6 px-1.5 rounded-md bg-black/75 backdrop-blur-sm text-[11px] font-semibold tabular-nums text-white ring-1 ring-white/10">
                   {badge}
+                </span>
+              )}
+              {/* com o mouse no olho, a pílula abre para o lado e mostra "Já assistido";
+                  o title vazio esconde o title do link (o nome do filme) enquanto isso */}
+              {watched && (
+                <span
+                  title=""
+                  className="group/eye absolute top-1.5 right-1.5 inline-flex items-center h-6 pl-[5px] pr-[5px] rounded-full bg-black/75 backdrop-blur-sm text-brand-emerald ring-1 ring-white/10"
+                >
+                  <span className="max-w-0 overflow-hidden whitespace-nowrap text-[11px] font-semibold text-white transition-[max-width,margin] duration-200 ease-out group-hover/eye:max-w-24 group-hover/eye:mr-1 group-hover/eye:ml-0.5 motion-reduce:transition-none">
+                    Já assistido
+                  </span>
+                  <EyeIcon size={14} weight="fill" aria-label="Já assistido" className="shrink-0" />
                 </span>
               )}
               <div

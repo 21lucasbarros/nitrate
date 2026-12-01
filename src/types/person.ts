@@ -51,6 +51,8 @@ export interface PersonProgress {
   watched: number;
   total: number;
   achievement: Achievement | null; // filmografia completa
+  watchedTmdbIds?: number[]; // filmes dela que você registrou (o backend antigo não manda)
+  watchedSeriesTmdbIds?: number[]; // séries, idem
 }
 
 // Espelha AchievementDTO: conquista do perfil

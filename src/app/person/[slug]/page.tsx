@@ -3,7 +3,7 @@
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import { CircleNotchIcon, CrownIcon, StarIcon, TrophyIcon } from "@phosphor-icons/react";
+import { CircleNotchIcon, CrownIcon, EyeSlashIcon, StarIcon, TrophyIcon } from "@phosphor-icons/react";
 
 import Header from "@/app/components/header";
 import { MovieGrid } from "@/app/components/movie-grid";
@@ -55,6 +55,7 @@ export default function PersonPage() {
 function PersonView({ person, progress }: { person: PersonDetail; progress: PersonProgress | null }) {
   const { user: me } = useAuth();
   const [bioExpanded, setBioExpanded] = useState(false);
+  const watched = useMemo(() => watchedSets(progress), [progress]);
 
   // quem dirigiu vê primeiro o que dirigiu; atores, onde atuaram.
   // o departamento do TMDB nem sempre ajuda (ex.: James Gunn está como "Writing")
@@ -141,9 +142,20 @@ function PersonView({ person, progress }: { person: PersonDetail; progress: Pers
         </div>
       </section>
 
-      <Filmography sections={sections.filter((s) => s.credits.length > 0)} />
+      <Filmography sections={sections.filter((s) => s.credits.length > 0)} watched={watched} />
     </>
   );
+}
+
+interface WatchedSets {
+  movies: Set<number>;
+  series: Set<number>;
+}
+
+/** o que você já viu dela; nulo sem sessão ou com o backend antigo, e a página fica sem marcações */
+function watchedSets(progress: PersonProgress | null): WatchedSets | null {
+  if (!progress?.watchedTmdbIds) return null;
+  return { movies: new Set(progress.watchedTmdbIds), series: new Set(progress.watchedSeriesTmdbIds ?? []) };
 }
 
 /** idade hoje a partir de "yyyy-mm-dd" */
@@ -291,15 +303,21 @@ function sortCredits(credits: PersonCredit[], sort: CreditSort): PersonCredit[] 
   }
 }
 
-function Filmography({ sections }: { sections: FilmographySection[] }) {
+function Filmography({ sections, watched }: { sections: FilmographySection[]; watched: WatchedSets | null }) {
   const [activeId, setActiveId] = useState(sections[0]?.id);
   const [sort, setSort] = useState<CreditSort>("newest");
+  const [onlyUnwatched, setOnlyUnwatched] = useState(false);
   const active = sections.find((s) => s.id === activeId) ?? sections[0];
-  const credits = useMemo(() => (active ? sortCredits(active.credits, sort) : []), [active, sort]);
+  const seen = watched && active ? (active.id === "series" ? watched.series : watched.movies) : null;
+  const credits = useMemo(() => {
+    if (!active) return [];
+    const sorted = sortCredits(active.credits, sort);
+    return onlyUnwatched && seen ? sorted.filter((c) => !seen.has(c.tmdbId)) : sorted;
+  }, [active, sort, onlyUnwatched, seen]);
   if (!active) return null;
 
   const today = new Date().toISOString().slice(0, 10);
-  const unratedOnNitrate = sort === "nitrate" && credits.every((c) => c.nitrateRating === null);
+  const unratedOnNitrate = credits.length > 0 && sort === "nitrate" && credits.every((c) => c.nitrateRating === null);
 
   return (
     <section className="pt-10">
@@ -325,20 +343,41 @@ function Filmography({ sections }: { sections: FilmographySection[] }) {
           </h2>
         )}
 
-        <div role="radiogroup" aria-label="Ordenar filmes" className="flex gap-1.5 overflow-x-auto -mx-6 px-6 lg:mx-0 lg:px-0 [scrollbar-width:none]">
-          {SORTS.map((s) => (
-            <button
-              key={s.id}
-              role="radio"
-              aria-checked={sort === s.id}
-              onClick={() => setSort(s.id)}
-              className={`shrink-0 h-8 px-3 rounded-full border text-[13px] transition-colors ${sort === s.id ? "border-brand-orange/60 bg-brand-orange/10 text-foreground" : "border-foreground/15 text-brand-slate hover:text-foreground hover:border-foreground/30"}`}
-            >
-              {s.label}
-            </button>
-          ))}
+        <div className="flex gap-1.5 overflow-x-auto -mx-6 px-6 lg:mx-0 lg:px-0 [scrollbar-width:none]">
+          {seen && (
+            <>
+              <button
+                aria-pressed={onlyUnwatched}
+                onClick={() => setOnlyUnwatched(!onlyUnwatched)}
+                className={`shrink-0 inline-flex items-center gap-1.5 h-8 px-3 rounded-full border text-[13px] transition-colors ${onlyUnwatched ? "border-brand-emerald/60 bg-brand-emerald/10 text-foreground" : "border-foreground/15 text-brand-slate hover:text-foreground hover:border-foreground/30"}`}
+              >
+                <EyeSlashIcon size={14} aria-hidden="true" />
+                Não vistos
+              </button>
+              <span aria-hidden="true" className="shrink-0 w-px my-1.5 mx-1 bg-foreground/15" />
+            </>
+          )}
+          <div role="radiogroup" aria-label="Ordenar filmes" className="flex gap-1.5">
+            {SORTS.map((s) => (
+              <button
+                key={s.id}
+                role="radio"
+                aria-checked={sort === s.id}
+                onClick={() => setSort(s.id)}
+                className={`shrink-0 h-8 px-3 rounded-full border text-[13px] transition-colors ${sort === s.id ? "border-brand-orange/60 bg-brand-orange/10 text-foreground" : "border-foreground/15 text-brand-slate hover:text-foreground hover:border-foreground/30"}`}
+              >
+                {s.label}
+              </button>
+            ))}
+          </div>
         </div>
       </div>
+
+      {onlyUnwatched && credits.length === 0 && (
+        <p className="mb-6 text-sm text-brand-slate/70">
+          Você já viu {active.id === "series" ? "todas as séries desta aba" : "todos os filmes desta aba"}.
+        </p>
+      )}
 
       {unratedOnNitrate && (
         <p className="mb-6 text-sm text-brand-slate/70">
@@ -357,6 +396,7 @@ function Filmography({ sections }: { sections: FilmographySection[] }) {
           },
           href: active.id === "series" ? seriesHref(credit) : movieHref(credit),
           badge: creditBadge(credit, sort, today),
+          watched: seen?.has(credit.tmdbId),
           // na direção a função é sempre "Director"; no elenco, o personagem
           subtitle: active.id === "directed" ? null : creditSubtitle(credit),
         }))}
