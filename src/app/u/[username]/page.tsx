@@ -21,7 +21,7 @@ import {
   XLogoIcon,
 } from "@phosphor-icons/react";
 
-import Header, { type HeaderVariant } from "@/app/components/header";
+import Header from "@/app/components/header";
 import { Avatar } from "@/app/components/ui/avatar";
 import { CoverPicker, coverPosition } from "@/app/components/cover-picker";
 import { ProfileBadges } from "@/app/components/badges";
@@ -124,31 +124,22 @@ const fetchSavedLists = () => getSavedLists();
 const fetchRecentReviews = (username: string) => fetchDiaryPage(`${username}|tudo|1`, RECENT_REVIEWS, true);
 
 export default function ProfilePage() {
-  return <ProfileView />;
-}
-
-/**
- * O perfil inteiro. A rota /teste-header reaproveita com o header transparente e um username
- * explícito (lá não existe o segmento [username] da URL).
- */
-export function ProfileView({ username: usernameProp, headerVariant }: { username?: string; headerVariant?: HeaderVariant } = {}) {
   // useSearchParams precisa de Suspense para o build estático do Next
   return (
     // relative + isolate: a cena do filme favorito fica atrás do perfil inteiro, de ponta a ponta
     <div className="relative isolate min-h-screen bg-background text-foreground font-sans">
-      <Header variant={headerVariant} />
+      <Header />
       <main className="pt-28 sm:pt-32 pb-24 px-6 max-w-[1100px] mx-auto">
         <Suspense fallback={<Loading />}>
-          <Profile username={usernameProp} />
+          <Profile />
         </Suspense>
       </main>
     </div>
   );
 }
 
-function Profile({ username: usernameProp }: { username?: string } = {}) {
-  const params = useParams<{ username: string }>();
-  const username = usernameProp || params.username;
+function Profile() {
+  const { username } = useParams<{ username: string }>();
   const searchParams = useSearchParams();
   const router = useRouter();
   const pathname = usePathname();
