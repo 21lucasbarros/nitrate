@@ -66,4 +66,5 @@ jobs:
             echo "::warning::COOLIFY_WEBHOOK ou COOLIFY_TOKEN não configurados: a imagem foi publicada, mas o deploy não foi disparado"
             exit 0
           fi
-          curl --fail-with-body -sS -H "Authorization: Bearer $COOLIFY_TOKEN" "$COOLIFY_WEBHOOK"
+          # a partir do Coolify 4.7 o webhook de deploy só aceita POST
+          curl --fail-with-body -sS -X POST -H "Authorization: Bearer $COOLIFY_TOKEN" "$COOLIFY_WEBHOOK"
