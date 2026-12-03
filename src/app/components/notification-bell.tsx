@@ -23,7 +23,7 @@ const POLL_MS = 5 * 60 * 1000;
 
 const fetchNotifications = () => getMyNotifications();
 
-/** Sino do header: estreias da watchlist (Radar de Estreias), seguidores novos e convites de review em conjunto, numa gaveta à direita. */
+/** Sino do header: estreias da watchlist e episódios novos (Radar de Estreias), seguidores novos e convites de review em conjunto, numa gaveta à direita. */
 export function NotificationBell() {
   const [open, setOpen] = useState(false);
   const [unread, setUnread] = useState(0);
@@ -167,7 +167,7 @@ function NotificationItem({ notification: n, onSelect }: { notification: AppNoti
     );
   }
 
-  if (n.type === "SERIES_PREMIERE" || n.type === "SERIES_SEASON") {
+  if (n.type === "SERIES_PREMIERE" || n.type === "SERIES_SEASON" || n.type === "SERIES_EPISODE") {
     return (
       <NotificationRow href={seriesHref(n.series)} read={n.read} onSelect={onSelect}>
         <div className="w-10 shrink-0">
@@ -176,7 +176,11 @@ function NotificationItem({ notification: n, onSelect }: { notification: AppNoti
         <div className="min-w-0 flex-1">
           <p className="text-sm leading-snug">
             <span className="font-medium">{n.series.name}</span>{" "}
-            {n.type === "SERIES_SEASON" ? `ganhou a ${n.seasonNumber}ª temporada.` : "estreou."}
+            {n.type === "SERIES_SEASON"
+              ? `ganhou a ${n.seasonNumber}ª temporada.`
+              : n.type === "SERIES_EPISODE"
+                ? "tem episódio novo."
+                : "estreou."}
           </p>
           {n.detail && (
             <p className="mt-0.5 flex items-center gap-1.5 text-xs text-brand-slate">

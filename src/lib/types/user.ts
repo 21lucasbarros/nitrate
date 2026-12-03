@@ -99,6 +99,15 @@ export type AppNotification =
   | (NotificationBase & { type: "CINEMA" | "STREAMING"; movie: Movie; series: null; seasonNumber: null; actor: null })
   | (NotificationBase & { type: "SERIES_PREMIERE"; movie: null; series: Series; seasonNumber: null; actor: null })
   | (NotificationBase & { type: "SERIES_SEASON"; movie: null; series: Series; seasonNumber: number; actor: null })
+  // episódio novo de uma série que a pessoa acompanha episódio por episódio (a partir do 2º da temporada)
+  | (NotificationBase & {
+      type: "SERIES_EPISODE";
+      movie: null;
+      series: Series;
+      seasonNumber: number;
+      episodeNumber: number;
+      actor: null;
+    })
   | (NotificationBase & { type: "FOLLOW"; movie: null; series: null; seasonNumber: null; actor: UserSummary })
   | CollabNotification;
 
