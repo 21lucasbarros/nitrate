@@ -85,7 +85,8 @@ export default function PrivacyPage() {
           <li>
             <Strong>Cadastro:</Strong> nome, nome de usuário, e-mail e senha. A senha nunca é guardada como você a
             digitou, só um resumo criptográfico (bcrypt) que não permite recuperá-la. Também registramos a data em que
-            você aceitou estes termos e confirmou a idade mínima.
+            você aceitou estes termos e confirmou a idade mínima, se você já confirmou o e-mail e, durante uma troca de
+            e-mail, o endereço novo até ele ser confirmado.
           </li>
           <li>
             <Strong>Perfil, se você preencher:</Strong> bio, foto de perfil e seus usuários no X/Twitter e no
@@ -105,11 +106,17 @@ export default function PrivacyPage() {
             tentativas de login e cadastro e evitar abuso. A empresa que hospeda o site pode registrar IPs em logs de
             acesso por um período curto.
           </li>
+          <li>
+            <Strong>Imagens de filmes e pessoas:</Strong> pôsteres, cenas e fotos são carregados pelo seu navegador
+            direto dos servidores do TMDB. Por isso o TMDB recebe seu endereço IP e as informações que o navegador manda
+            em qualquer acesso (como o tipo de navegador), mas nenhum dado da sua conta.
+          </li>
         </LegalList>
         <LegalCallout>
-          Não usamos cookies de rastreamento, analytics ou anúncios. Para manter você conectado, guardamos um token de
-          acesso no armazenamento local do navegador, e o rascunho de uma review fica no armazenamento da sessão até
-          você publicar ou fechar a aba.
+          Não usamos cookies de rastreamento, analytics ou anúncios. Para manter você conectado, usamos um único cookie
+          de sessão, essencial, que só o Nitrate lê e que os scripts da página não acessam. No armazenamento local do
+          navegador fica só uma marcação de que há uma sessão aberta (seu nome de usuário e até quando ela vale), e o
+          rascunho de uma review fica no armazenamento da sessão até você publicar ou fechar a aba.
         </LegalCallout>
       </LegalSection>
 
@@ -134,8 +141,10 @@ export default function PrivacyPage() {
             <InternalLink href="/termos">Termos de Uso</InternalLink> (LGPD, art. 7º, V).
           </li>
           <li>
-            Enviar e-mails sobre a sua conta, como o link para redefinir a senha quando você pedir. Não enviamos
-            newsletter nem propaganda. Base legal: execução do contrato (art. 7º, V).
+            Enviar e-mails sobre a sua conta: a confirmação do e-mail no cadastro e na troca de endereço, o link para
+            redefinir a senha quando você pedir e avisos de segurança, como o aviso ao e-mail antigo quando ele é
+            trocado. Eles saem pelo nosso provedor de e-mail (Resend). Não enviamos newsletter nem propaganda. Base
+            legal: execução do contrato (art. 7º, V).
           </li>
           <li>
             Recomendar filmes e sugerir pessoas com gosto parecido, a partir das notas e curtidas registradas. Isso
@@ -152,10 +161,26 @@ export default function PrivacyPage() {
         <p>Só com os serviços necessários para o Nitrate funcionar:</p>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           {[
+            // TODO: confirmar onde está o banco em produção. Se ele roda na VPS (no Coolify), apague o item do Neon
+            // e troque o papel da VPS por "Hospedagem do site, da API e do banco de dados"
             { name: "Neon", role: "Banco de dados", where: "AWS em São Paulo" },
-            { name: "Vercel", role: "Hospedagem do site e da API", where: "Empresa nos EUA" },
-            { name: "Resend", role: "E-mails da conta (nome e e-mail, só ao enviar)", where: "Empresa nos EUA" },
-            { name: "TMDB", role: "Dados e imagens de filmes (não recebe seus dados de conta)", where: "Empresa nos EUA" },
+            // TODO: pôr o nome do provedor da VPS no `name` e o país/região do servidor no `where`
+            // (o README do backend cita a Hostinger; confirmar o data center contratado)
+            {
+              name: "Servidor virtual privado (VPS)",
+              role: "Hospedagem do site e da API",
+              where: "Contratado pelo Nitrate",
+            },
+            {
+              name: "Resend",
+              role: "E-mails da conta: confirmação, redefinição de senha e avisos (nome e e-mail, só ao enviar)",
+              where: "Empresa nos EUA",
+            },
+            {
+              name: "TMDB",
+              role: "Dados e imagens de filmes; as imagens vêm direto do TMDB, que recebe seu IP (não seus dados de conta)",
+              where: "Empresa nos EUA",
+            },
           ].map((p) => (
             <div key={p.name} className="rounded-xl bg-surface ring-1 ring-foreground/5 px-4 py-3.5">
               <div className="flex items-baseline justify-between gap-3">
@@ -175,9 +200,14 @@ export default function PrivacyPage() {
 
       <LegalSection {...s.retencao}>
         <p>
-          Enquanto sua conta existir. Ao excluir a conta, apagamos na hora o perfil, a foto, o diário, as reviews, a
-          watchlist, os favoritos, as listas, os comentários, as curtidas, os seguidores, as notificações e os pedidos
-          de redefinição de senha. Os links de redefinição expiram em 30 minutos.
+          Enquanto sua conta existir. Ao excluir a conta, apagamos do banco de dados, no mesmo momento, o perfil, a
+          foto, o diário, as reviews, a watchlist, os favoritos, as listas, os comentários, as curtidas, os seguidores,
+          as notificações e os pedidos de redefinição de senha e de confirmação de e-mail. Os links de redefinição
+          expiram em 30 minutos.
+        </p>
+        <p>
+          Cópias em cache, como a foto de perfil guardada por navegadores e pelo cache de imagens do site, podem levar
+          algumas horas para expirar.
         </p>
         <p>
           Cópias de segurança automáticas do provedor do banco podem manter esses dados por alguns dias, até serem

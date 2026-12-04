@@ -25,14 +25,13 @@ import {
   type RegisterFormData,
 } from "@/lib/schemas/auth-schemas";
 import { login, register as registerUser } from "@/lib/services/auth-service";
-import { saveToken } from "@/lib/auth-storage";
+import { saveSession } from "@/lib/auth-storage";
 import { ApiError } from "@/lib/api-client";
 import { useUsernameAvailability } from "@/lib/hooks/use-username-availability";
-import { useAuthToken } from "@/lib/hooks/use-auth-token";
+import { useSession } from "@/lib/hooks/use-session";
 import { MIN_AGE } from "@/lib/legal";
+import { ResendVerification } from "@/app/components/resend-verification";
 import { safeInternalPath } from "@/utils/redirect";
-
-const JUST_REGISTERED_KEY = "nitrate:just-registered";
 
 // destino após o login, vindo do guard das rotas privadas (?redirect=/algum/caminho).
 // só aceita caminhos internos para não virar um open redirect (ver safeInternalPath)
@@ -46,6 +45,10 @@ export default function SignInPage() {
   const [isAnimating, setIsAnimating] = useState(false);
   const [serverError, setServerError] = useState<string | null>(null);
   const [showPassword, setShowPassword] = useState(false);
+  // login com a senha certa, mas o e-mail ainda sem confirmar: o que foi digitado (e-mail ou username)
+  const [unverifiedLogin, setUnverifiedLogin] = useState<string | null>(null);
+  // cadastro feito: a conta só vale depois de abrir o link enviado para este e-mail
+  const [registeredEmail, setRegisteredEmail] = useState<string | null>(null);
 
   const passwordToggle = (
     <button
@@ -59,18 +62,13 @@ export default function SignInPage() {
     </button>
   );
 
-  // quem já está logado não precisa ver o formulário (também cobre o redirect após o login)
-  const token = useAuthToken();
+  // quem já está logado não precisa ver o formulário (também cobre o redirect após o login).
+  // A conta nova passa pelo questionário de gostos depois de confirmar o e-mail (/confirmar-email)
+  const session = useSession();
   useEffect(() => {
-    if (!token) return;
-    const destination = getRedirectPath();
-    // conta recém-criada: antes do destino, passa pelo questionário de gostos (que dá para pular)
-    const justRegistered = sessionStorage.getItem(JUST_REGISTERED_KEY) === "1";
-    sessionStorage.removeItem(JUST_REGISTERED_KEY);
-    router.replace(
-      justRegistered ? `/comecar${destination === "/" ? "" : `?depois=${encodeURIComponent(destination)}`}` : destination,
-    );
-  }, [token, router]);
+    if (!session) return;
+    router.replace(getRedirectPath());
+  }, [session, router]);
 
   const loginForm = useForm<LoginFormData>({
     resolver: zodResolver(loginSchema),
@@ -94,6 +92,8 @@ export default function SignInPage() {
     if (isLoading) return;
 
     setServerError(null);
+    setUnverifiedLogin(null);
+    setRegisteredEmail(null);
     setShowPassword(false);
     setIsAnimating(true);
     setTimeout(() => {
@@ -104,12 +104,17 @@ export default function SignInPage() {
 
   const onLoginSubmit = async (data: LoginFormData) => {
     setServerError(null);
+    setUnverifiedLogin(null);
     try {
       const response = await login(data);
-      saveToken(response.token);
+      // a sessão veio no cookie HttpOnly; aqui fica só o marcador de que há alguém logado
+      saveSession(response.username, data.rememberMe);
     } catch (error) {
-      // o backend responde 403 (e não 401) para credenciais inválidas
-      if (
+      if (error instanceof ApiError && error.code === "EMAIL_NOT_VERIFIED") {
+        setServerError("Confirme seu e-mail para entrar: abra o link que enviamos quando você criou a conta.");
+        setUnverifiedLogin(data.login.trim());
+      } else if (
+        // o backend responde 403 (e não 401) para credenciais inválidas
         error instanceof ApiError &&
         (error.status === 401 || error.status === 403)
       ) {
@@ -129,20 +134,22 @@ export default function SignInPage() {
       return;
     }
     try {
-      const response = await registerUser({
+      // não entra na conta: o backend manda um link de confirmação para o e-mail
+      await registerUser({
         name: data.name,
         username: data.username,
         email: data.email,
         password: data.password,
         acceptedTerms: data.acceptTerms,
       });
-      // antes do token. Não é estado: o token chega por useSyncExternalStore, que renderiza antes
-      // de um setState feito depois do await, e o efeito mandaria primeiro para a home
-      sessionStorage.setItem(JUST_REGISTERED_KEY, "1");
-      saveToken(response.token);
+      setRegisteredEmail(data.email.trim());
     } catch (error) {
+      // 409 só para o username: se o e-mail já tem conta, a resposta é a mesma do sucesso
+      // (o dono recebe um aviso por e-mail), para o cadastro não revelar quem está no Nitrate
       if (error instanceof ApiError && error.status === 409) {
-        setServerError("Já existe uma conta com esse e-mail ou nome de usuário.");
+        setServerError("Esse nome de usuário já está em uso.");
+      } else if (error instanceof ApiError && error.status === 429) {
+        setServerError("Muitas tentativas em pouco tempo. Espere um pouco e tente de novo.");
       } else {
         setServerError("Não foi possível criar sua conta. Tente novamente.");
       }
@@ -181,12 +188,14 @@ export default function SignInPage() {
         <div className="w-full max-w-100">
           <div className="mb-10 text-center lg:text-left">
             <h1 className="text-3xl sm:text-4xl font-medium tracking-tight text-foreground mb-3">
-              {isLogin ? "Bem-vindo de volta." : "Comece sua jornada."}
+              {registeredEmail ? "Confira seu e-mail." : isLogin ? "Bem-vindo de volta." : "Comece sua jornada."}
             </h1>
             <p className="text-brand-slate/70 font-light text-sm sm:text-base">
-              {isLogin
-                ? "Acesse seu diário e continue catalogando."
-                : "Crie sua conta para registrar seus filmes favoritos."}
+              {registeredEmail
+                ? "Falta só confirmar o endereço para a conta começar a valer."
+                : isLogin
+                  ? "Acesse seu diário e continue catalogando."
+                  : "Crie sua conta para registrar seus filmes favoritos."}
             </p>
           </div>
 
@@ -196,8 +205,22 @@ export default function SignInPage() {
                 {serverError}
               </div>
             )}
+            {unverifiedLogin !== null && (
+              <div className="mb-6">
+                <ResendVerification email={unverifiedLogin.includes("@") ? unverifiedLogin : null} />
+              </div>
+            )}
 
-            {isLogin ? (
+            {registeredEmail ? (
+              <div className="flex flex-col gap-6">
+                <p className="text-sm text-brand-slate/80 font-light leading-relaxed">
+                  Enviamos para <strong className="font-medium text-foreground break-all">{registeredEmail}</strong> um
+                  link para confirmar sua conta. Abra o link neste aparelho e você já entra no diário. Não chegou? Olhe a
+                  caixa de spam ou peça de novo.
+                </p>
+                <ResendVerification email={registeredEmail} />
+              </div>
+            ) : isLogin ? (
               <form
                 key="login"
                 onSubmit={loginForm.handleSubmit(onLoginSubmit)}
@@ -448,7 +471,7 @@ export default function SignInPage() {
 
             <div className="mt-8 text-center">
               <p className="text-sm text-brand-slate/70 font-light">
-                {isLogin ? "Não tem uma conta?" : "Já possui uma conta?"}
+                {isLogin ? "Não tem uma conta?" : registeredEmail ? "Já confirmou?" : "Já possui uma conta?"}
                 <button
                   onClick={toggleMode}
                   className="ml-2 font-medium text-brand-orange hover:text-brand-orange/80 transition-colors focus:outline-none underline underline-offset-4 decoration-brand-orange/30 hover:decoration-brand-orange"

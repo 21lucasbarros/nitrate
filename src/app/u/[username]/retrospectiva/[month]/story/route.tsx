@@ -1,16 +1,22 @@
+import type { NextRequest } from "next/server";
 import { ImageResponse } from "next/og";
 import { apiFetch } from "@/lib/api-client";
 import { loadGoogleFont } from "@/lib/og-fonts";
 import type { Retrospective, RetrospectiveSeries } from "@/lib/types/retrospective";
 import { monthLabel } from "@/utils/format";
 import { posterUrl } from "@/utils/poster";
+import { canonicalRedirect, storyRateLimit } from "@/lib/story-guard";
 import { sameUsername } from "@/utils/username";
 
 /**
  * Imagem da retrospectiva no formato dos Stories (1080x1920), para compartilhar no Instagram.
- * GET /u/{username}/retrospectiva/{mes}/story — exige o token do dono (header Authorization),
- * que repassamos ao backend: a retrospectiva é privada.
+ * GET /u/{username}/retrospectiva/{mes}/story — exige a sessão do dono: o cookie nitrate_session
+ * (Domain=nitrate.com.br, então chega também aqui) vai para o backend como Authorization, porque a
+ * retrospectiva é privada. A rota não aceita parâmetros de consulta (308 para a URL sem eles).
  */
+
+const SESSION_COOKIE = "nitrate_session";
+const MONTH_PATTERN = /^\d{4}-(0[1-9]|1[0-2])$/;
 
 const WIDTH = 1080;
 const HEIGHT = 1920;
@@ -20,24 +26,31 @@ const ORANGE = "#FF6A1C";
 const PAPER = "#F9F9F8";
 
 export async function GET(
-  request: Request,
+  request: NextRequest,
   { params }: { params: Promise<{ username: string; month: string }> },
 ) {
   const { username, month } = await params;
-  const authorization = request.headers.get("authorization");
-  if (!authorization) {
+  if (!MONTH_PATTERN.test(month)) {
+    return new Response("Retrospectiva não encontrada", { status: 404 });
+  }
+  const redirect = canonicalRedirect(request, new URLSearchParams());
+  if (redirect) return redirect;
+  const session = request.cookies.get(SESSION_COOKIE)?.value;
+  if (!session) {
     return new Response("Faça login para gerar a imagem", { status: 401 });
   }
+  const limited = storyRateLimit(request);
+  if (limited) return limited;
 
   let retro: Retrospective;
   try {
     retro = await apiFetch<Retrospective>(`/users/me/retrospective?month=${encodeURIComponent(month)}`, {
-      headers: { Authorization: authorization },
+      headers: { Authorization: `Bearer ${session}` },
     });
   } catch {
     return new Response("Retrospectiva não encontrada", { status: 404 });
   }
-  // o token é de outra pessoa: não gera a imagem da retrospectiva de ninguém além do dono
+  // a sessão é de outra pessoa: não gera a imagem da retrospectiva de ninguém além do dono
   if (!sameUsername(retro.username, username)) {
     return new Response("Retrospectiva não encontrada", { status: 404 });
   }

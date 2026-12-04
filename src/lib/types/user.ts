@@ -28,6 +28,9 @@ export interface UserProfile extends UserSummary {
   badges?: Badge[];
   admin?: boolean | null; // só no próprio perfil (/users/me): pode abrir o painel de admin
   email?: string | null; // só no próprio perfil (/users/me)
+  // só no próprio perfil: o e-mail novo de uma troca que ainda espera a confirmação pelo link
+  pendingEmail?: string | null;
+  emailVerified?: boolean; // só no próprio perfil
   // fundo escolhido para o topo do perfil; null = a cena do primeiro favorito (opcional: APIs antigas não mandam)
   cover?: ProfileCover | null;
 }

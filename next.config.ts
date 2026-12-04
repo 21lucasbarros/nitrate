@@ -15,9 +15,11 @@ const api = apiOrigin() ?? "";
 const tmdbImages = "https://image.tmdb.org https://media.themoviedb.org";
 
 // CSP sem nonce (com nonce toda página viraria renderização dinâmica), então script-src precisa de
-// 'unsafe-inline' para os scripts inline do Next. O ganho principal está em connect-src e img-src:
-// mesmo com um XSS, o script não consegue mandar o token para outro domínio, só para o site e a API.
-// Além disso: iframe de outro domínio (clickjacking), plugins, troca do <base> e formulário para fora.
+// 'unsafe-inline' para os scripts inline do Next, e ela sozinha não impede um XSS de rodar. O token
+// da sessão fica no cookie HttpOnly, fora do alcance do JavaScript, então um XSS não consegue lê-lo
+// nem levá-lo embora; connect-src e img-src ainda limitam para onde um script injetado manda dados
+// (só o site e a API). Além disso: iframe de outro domínio (clickjacking), plugins, troca do <base>
+// e formulário para fora.
 const csp = [
   "default-src 'self'",
   `script-src 'self' 'unsafe-inline'${isDev ? " 'unsafe-eval'" : ""}`, // o dev do Next usa eval
@@ -48,6 +50,10 @@ const securityHeaders = [
 
 const nextConfig: NextConfig = {
   reactCompiler: true,
+  // a imagem Docker leva só o servidor mínimo que o next build gera em .next/standalone (ver o Dockerfile)
+  output: "standalone",
+  // sem o X-Powered-By: Next.js (não conta a quem procura falhas qual framework roda aqui)
+  poweredByHeader: false,
   images: {
     remotePatterns: [
       {

@@ -1,7 +1,7 @@
 import { apiFetch } from "../api-client";
 import type { FilmEntry, MovieReview, MovieUserState, Recommendation, WatchlistItem } from "../types/review";
 import type { Page } from "../types/page";
-import type { AuthResponse } from "../types/auth";
+import type { AuthResponse, PendingConfirmation } from "../types/auth";
 import type { AppNotification, MovieBackdrops, ProfileUpdate, SimilarUser, UserProfile, UserSummary } from "../types/user";
 import type { Movie } from "@/types/movie";
 import type { SeriesReview } from "@/types/series";
@@ -32,7 +32,10 @@ export function exportMyData(): Promise<unknown> {
   return apiFetch<unknown>("/users/me/export");
 }
 
-/** troca a senha; o backend derruba as outras sessões e devolve um token novo para esta */
+/**
+ * Troca a senha; o backend derruba as outras sessões e renova esta (no cookie; se o token novo
+ * vier no corpo, quem chama passa para o cookie com adoptSession)
+ */
 export function changeMyPassword(currentPassword: string, newPassword: string): Promise<AuthResponse> {
   return apiFetch<AuthResponse>("/users/me/password", {
     method: "PUT",
@@ -40,9 +43,9 @@ export function changeMyPassword(currentPassword: string, newPassword: string): 
   });
 }
 
-/** troca o e-mail; o token guarda o e-mail, então o backend devolve um token novo para esta sessão */
-export function changeMyEmail(email: string, password: string): Promise<AuthResponse> {
-  return apiFetch<AuthResponse>("/users/me/email", {
+/** pede a troca do e-mail (202): ela só vale depois que a pessoa confirma pelo link enviado ao endereço novo */
+export function changeMyEmail(email: string, password: string): Promise<PendingConfirmation> {
+  return apiFetch<PendingConfirmation>("/users/me/email", {
     method: "PUT",
     body: JSON.stringify({ email, password }),
   });

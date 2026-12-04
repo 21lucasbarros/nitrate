@@ -27,6 +27,7 @@ import {
   loadTicketFonts,
   seatFor,
 } from "@/app/components/story/ticket-parts";
+import { PUBLIC_STORY_CACHE, canonicalRedirect, canonicalStoryQuery, storyRateLimit } from "@/lib/story-guard";
 import { sameUsername } from "@/utils/username";
 
 /**
@@ -36,6 +37,7 @@ import { sameUsername } from "@/utils/username";
  *
  * ?fundo=/abc.jpg troca a cena de fundo por outra cena do mesmo filme (caminho de imagem do TMDB);
  * ?estilo=cena deixa a cena em tela cheia, com a nota embaixo, no lugar do ingresso.
+ * Qualquer outro parâmetro ou valor leva a um 308 para a URL canônica, sem gerar a imagem.
  */
 
 export async function GET(request: Request, { params }: { params: Promise<{ username: string; id: string }> }) {
@@ -44,6 +46,12 @@ export async function GET(request: Request, { params }: { params: Promise<{ user
   if (!Number.isInteger(reviewId) || reviewId <= 0) {
     return new Response("Review não encontrada", { status: 404 });
   }
+  // só a URL canônica gera a imagem; depois, o limite por IP (ver lib/story-guard)
+  const search = canonicalStoryQuery(new URL(request.url).searchParams);
+  const redirect = canonicalRedirect(request, search);
+  if (redirect) return redirect;
+  const limited = storyRateLimit(request);
+  if (limited) return limited;
 
   let review: MovieReview;
   try {
@@ -72,11 +80,10 @@ export async function GET(request: Request, { params }: { params: Promise<{ user
       width: WIDTH,
       height: HEIGHT,
       fonts: cardFonts,
-      headers: { "Cache-Control": "public, max-age=60" },
+      headers: { "Cache-Control": PUBLIC_STORY_CACHE },
     });
   }
 
-  const search = new URL(request.url).searchParams;
   const chosen = search.get("fundo");
   // a cena escolhida só vale se for do próprio filme da review; senão fica a padrão
   const ownScene =
@@ -98,7 +105,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ user
     width: WIDTH,
     height: HEIGHT,
     fonts,
-    headers: { "Cache-Control": "public, max-age=60" },
+    headers: { "Cache-Control": PUBLIC_STORY_CACHE },
   });
 }
 

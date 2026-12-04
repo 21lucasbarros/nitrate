@@ -32,9 +32,9 @@ import { Modal } from "@/app/components/ui/modal";
 import { SectionHeading } from "@/app/components/ui/section-heading";
 import { ApiError } from "@/lib/api-client";
 import { useAuth } from "@/lib/auth-context";
-import { saveToken } from "@/lib/auth-storage";
 import { useUsernameAvailability } from "@/lib/hooks/use-username-availability";
 import { usernameSchema } from "@/lib/schemas/auth-schemas";
+import { adoptSession } from "@/lib/services/auth-service";
 import {
   changeMyEmail,
   changeMyPassword,
@@ -83,7 +83,7 @@ export default function SettingsPage() {
             {/* key: depois de salvar, o formulário recomeça com os dados novos */}
             <ProfileForm key={`${user.name}|${user.username}|${user.bio}|${user.twitter}|${user.instagram}`} user={user} />
             <TasteSection />
-            <EmailSection current={user.email ?? null} />
+            <EmailSection current={user.email ?? null} pending={user.pendingEmail ?? null} />
             <PasswordSection />
             <DataSection />
             <DeleteAccountSection username={user.username} />
@@ -458,14 +458,17 @@ function TasteSection() {
   );
 }
 
-/** troca o e-mail confirmando com a senha; as outras sessões caem e esta recebe um token novo */
-function EmailSection({ current }: { current: string | null }) {
+/**
+ * Pede a troca do e-mail confirmando com a senha. O e-mail só muda quando a pessoa abre o link
+ * enviado ao endereço novo (/confirmar-email); até lá ele aparece como pendente.
+ */
+function EmailSection({ current, pending }: { current: string | null; pending: string | null }) {
   const { refreshUser } = useAuth();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [done, setDone] = useState(false);
+  const [sentTo, setSentTo] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const typed = email.trim().toLowerCase();
@@ -478,17 +481,17 @@ function EmailSection({ current }: { current: string | null }) {
     if (invalid || same) return;
     setBusy(true);
     setError(null);
-    setDone(false);
+    setSentTo(null);
     try {
-      const response = await changeMyEmail(typed, password);
-      saveToken(response.token);
+      await changeMyEmail(typed, password);
       setEmail("");
       setPassword("");
       setShowPassword(false);
-      setDone(true);
-      refreshUser();
+      setSentTo(typed);
+      refreshUser(); // traz o e-mail pendente
     } catch (err) {
       if (err instanceof ApiError && err.status === 409) setError("Já existe uma conta com esse e-mail.");
+      else if (err instanceof ApiError && err.status === 429) setError("Muitos pedidos em pouco tempo. Espere um pouco e tente de novo.");
       else setError(err instanceof ApiError ? err.message : "Não foi possível trocar o e-mail. Tente novamente.");
     } finally {
       setBusy(false);
@@ -504,6 +507,12 @@ function EmailSection({ current }: { current: string | null }) {
           E-mail atual: <span className="text-foreground break-all">{current}</span>
         </p>
       )}
+      {pending && (
+        <p className="-mt-3 mb-6 text-sm text-brand-slate">
+          Aguardando confirmação: <span className="text-foreground break-all">{pending}</span>. Abra o link que enviamos
+          para esse endereço para concluir a troca.
+        </p>
+      )}
       <form onSubmit={handleSubmit} className="flex flex-col gap-6">
         <div className="grid sm:grid-cols-2 gap-6">
           <label className="flex flex-col gap-2">
@@ -512,7 +521,7 @@ function EmailSection({ current }: { current: string | null }) {
               type="email"
               value={email}
               onChange={(e) => {
-                setDone(false);
+                setSentTo(null);
                 setEmail(e.target.value);
               }}
               autoComplete="email"
@@ -531,7 +540,7 @@ function EmailSection({ current }: { current: string | null }) {
                 type={showPassword ? "text" : "password"}
                 value={password}
                 onChange={(e) => {
-                  setDone(false);
+                  setSentTo(null);
                   setPassword(e.target.value);
                 }}
                 autoComplete="current-password"
@@ -551,7 +560,8 @@ function EmailSection({ current }: { current: string | null }) {
           </label>
         </div>
         <p className="-mt-2 text-xs text-brand-slate/70">
-          Você passa a entrar com o e-mail novo. O antigo recebe um aviso, e as sessões em outros aparelhos são encerradas.
+          Enviamos um link de confirmação para o endereço novo; até você abrir o link, nada muda. Ao confirmar, o
+          antigo recebe um aviso e todas as sessões são encerradas, inclusive esta: é só entrar de novo com o e-mail novo.
         </p>
 
         {error && (
@@ -568,9 +578,9 @@ function EmailSection({ current }: { current: string | null }) {
           >
             {busy ? "Salvando…" : "Trocar e-mail"}
           </button>
-          {done && (
+          {sentTo && (
             <span className="flex items-center gap-1.5 text-sm text-brand-emerald">
-              <CheckIcon size={16} weight="bold" /> E-mail alterado
+              <CheckIcon size={16} weight="bold" /> Link enviado para {sentTo}
             </span>
           )}
         </div>
@@ -579,7 +589,7 @@ function EmailSection({ current }: { current: string | null }) {
   );
 }
 
-/** troca a senha sabendo a atual; as outras sessões caem e esta recebe um token novo */
+/** troca a senha sabendo a atual; as outras sessões caem e esta é renovada */
 function PasswordSection() {
   const [current, setCurrent] = useState("");
   const [next, setNext] = useState("");
@@ -600,7 +610,9 @@ function PasswordSection() {
     setDone(false);
     try {
       const response = await changeMyPassword(current, next);
-      saveToken(response.token);
+      // o backend renova a sessão no cookie; se o token novo vier no corpo, ele passa para o cookie
+      // (a sessão antiga deixou de valer). Se falhar, o próximo pedido dá 401 e pede o login de novo
+      if (response.token) await adoptSession(response.token).catch(() => {});
       setCurrent("");
       setNext("");
       setConfirmation("");

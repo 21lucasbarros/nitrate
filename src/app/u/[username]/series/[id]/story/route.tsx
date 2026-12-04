@@ -16,6 +16,7 @@ import { seasonLabel, seriesYears, type SeriesDetails, type SeriesReview } from 
 import { shortDate } from "@/utils/format";
 import { toRating } from "@/utils/rating";
 import { backdropUrl, posterUrl } from "@/utils/poster";
+import { PUBLIC_STORY_CACHE, canonicalRedirect, canonicalStoryQuery, storyRateLimit } from "@/lib/story-guard";
 import { sameUsername } from "@/utils/username";
 
 /**
@@ -26,6 +27,7 @@ import { sameUsername } from "@/utils/username";
  *
  * ?fundo=/abc.jpg troca a cena da tela por outra cena da mesma série (caminho de imagem do TMDB);
  * ?estilo=cena deixa a cena em tela cheia, com a nota embaixo, no lugar da TV (como nos filmes).
+ * Qualquer outro parâmetro ou valor leva a um 308 para a URL canônica, sem gerar a imagem.
  */
 
 const TV_WIDTH = 920;
@@ -42,6 +44,12 @@ export async function GET(request: Request, { params }: { params: Promise<{ user
   if (!Number.isInteger(reviewId) || reviewId <= 0) {
     return new Response("Registro não encontrado", { status: 404 });
   }
+  // só a URL canônica gera a imagem; depois, o limite por IP (ver lib/story-guard)
+  const search = canonicalStoryQuery(new URL(request.url).searchParams);
+  const redirect = canonicalRedirect(request, search);
+  if (redirect) return redirect;
+  const limited = storyRateLimit(request);
+  if (limited) return limited;
 
   let review: SeriesReview;
   try {
@@ -59,7 +67,6 @@ export async function GET(request: Request, { params }: { params: Promise<{ user
     loadTicketFonts(),
   ]);
 
-  const search = new URL(request.url).searchParams;
   const chosen = search.get("fundo");
   // a cena escolhida só vale se for da própria série do registro; senão fica a padrão
   const ownScene =
@@ -80,7 +87,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ user
     width: WIDTH,
     height: HEIGHT,
     fonts,
-    headers: { "Cache-Control": "public, max-age=60" },
+    headers: { "Cache-Control": PUBLIC_STORY_CACHE },
   });
 }
 

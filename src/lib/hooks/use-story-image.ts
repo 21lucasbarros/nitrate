@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useState } from "react";
-import { getToken } from "../auth-storage";
 
 interface StoryImage {
   url: string;
@@ -10,8 +9,8 @@ interface StoryImage {
 
 async function fetchStoryImage(url: string, fileName: string): Promise<StoryImage> {
   try {
-    const token = getToken();
-    const response = await fetch(url, { headers: token ? { Authorization: `Bearer ${token}` } : {} });
+    // mesma origem: o cookie da sessão vai junto (a retrospectiva precisa dele; as reviews são públicas)
+    const response = await fetch(url, { credentials: "same-origin" });
     if (!response.ok) throw new Error(String(response.status));
     const blob = await response.blob();
     const file = new File([blob], fileName, { type: "image/png" });

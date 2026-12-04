@@ -14,7 +14,8 @@ export interface LoginRequest {
 }
 
 export interface AuthResponse {
-  token: string;
+  // no site vem null: a sessão fica no cookie HttpOnly (só o app recebe o token no corpo)
+  token: string | null;
   name: string;
   username: string;
   email: string;
@@ -22,4 +23,9 @@ export interface AuthResponse {
 
 export interface UsernameAvailability {
   available: boolean;
+}
+
+// resposta 202 do cadastro e da troca de e-mail: o link de confirmação foi enviado
+export interface PendingConfirmation {
+  message: string;
 }

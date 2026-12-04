@@ -9,7 +9,7 @@ import { ArrowURightDownIcon, CircleNotchIcon, EyeIcon, EyeSlashIcon, LockKeyIco
 
 import { AuthShell, authButtonClass, authIconClass, authInputClass } from "@/app/components/auth-shell";
 import { ApiError } from "@/lib/api-client";
-import { clearToken } from "@/lib/auth-storage";
+import { clearSession } from "@/lib/auth-storage";
 import { resetPasswordSchema, type ResetPasswordFormData } from "@/lib/schemas/auth-schemas";
 import { resetPassword } from "@/lib/services/auth-service";
 
@@ -59,7 +59,7 @@ function ResetPasswordForm({ token }: { token: string }) {
     try {
       await resetPassword(token, password);
       // as sessões abertas caíram no backend; a deste navegador também
-      clearToken();
+      clearSession();
       setDone(true);
     } catch (error) {
       if (error instanceof ApiError && error.status === 400) {

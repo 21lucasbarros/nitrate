@@ -1,6 +1,9 @@
 # Build da imagem no GitHub, não na VPS: compilar o site lá dentro, junto com a API rodando,
 # acabava com a memória da máquina. Aqui o lint roda, a imagem vai para o GHCR e o Coolify só
 # baixa a imagem pronta e reinicia o container.
+#
+# As actions ficam fixadas pelo SHA do commit (a tag pode ser movida para outro código; o SHA não).
+# Para atualizar: git ls-remote https://github.com/<dono>/<repo> refs/tags/<tag> (em tag anotada, a linha ^{}).
 name: Deploy
 
 on:
@@ -13,6 +16,10 @@ concurrency:
   group: deploy
   cancel-in-progress: true
 
+# o mínimo por padrão; cada job pede só o que precisa a mais
+permissions:
+  contents: read
+
 env:
   IMAGE: ghcr.io/${{ github.repository }}
 
@@ -20,8 +27,8 @@ jobs:
   lint:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: oven-sh/setup-bun@v2
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
       - run: bun install --frozen-lockfile
       - run: bun run lint
 
@@ -30,22 +37,26 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: read
-      packages: write
+      packages: write # publicar no GHCR
+    outputs:
+      digest: ${{ steps.build.outputs.digest }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: docker/setup-buildx-action@v3
-      - uses: docker/login-action@v3
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3.12.0
+      - uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3.7.0
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
-      - uses: docker/build-push-action@v6
+      - id: build
+        uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6.19.2
         with:
           context: .
           push: true
           # NEXT_PUBLIC_API_URL é gravada no JavaScript durante o build (ver o Dockerfile)
           build-args: |
             NEXT_PUBLIC_API_URL=${{ vars.NEXT_PUBLIC_API_URL || 'https://api.nitrate.com.br' }}
+          # a tag do SHA identifica exatamente o que foi publicado (e permite voltar a uma versão anterior)
           tags: |
             ${{ env.IMAGE }}:latest
             ${{ env.IMAGE }}:${{ github.sha }}
@@ -55,8 +66,25 @@ jobs:
   deploy:
     needs: image
     runs-on: ubuntu-latest
+    # os secrets do Coolify ficam no environment "production" (Settings → Environments), que pode
+    # exigir aprovação e aceitar só a branch main
+    environment: production
     steps:
-      # o webhook de deploy do aplicativo no Coolify (aba Webhooks) e um token de API com permissão de deploy
+      # o que vai para o ar: a imagem desta execução, pelo SHA e pelo digest
+      - name: Imagem
+        env:
+          DIGEST: ${{ needs.image.outputs.digest }}
+        run: |
+          {
+            echo "### Imagem publicada"
+            echo "- \`$IMAGE:$GITHUB_SHA\`"
+            echo "- \`$IMAGE@$DIGEST\`"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      # o webhook de deploy do aplicativo no Coolify (aba Webhooks) e um token de API com permissão de deploy.
+      # O webhook não recebe a tag: o Coolify baixa a tag configurada no aplicativo (latest), que neste
+      # momento aponta para a mesma imagem de $IMAGE:$GITHUB_SHA. Para voltar a uma versão, troque a
+      # tag no Coolify pelo SHA desejado.
       - name: Coolify
         env:
           COOLIFY_WEBHOOK: ${{ secrets.COOLIFY_WEBHOOK }}
@@ -66,5 +94,6 @@ jobs:
             echo "::warning::COOLIFY_WEBHOOK ou COOLIFY_TOKEN não configurados: a imagem foi publicada, mas o deploy não foi disparado"
             exit 0
           fi
+          echo "Deploy de $IMAGE:$GITHUB_SHA (latest)"
           # a partir do Coolify 4.7 o webhook de deploy só aceita POST
           curl --fail-with-body -sS -X POST -H "Authorization: Bearer $COOLIFY_TOKEN" "$COOLIFY_WEBHOOK"

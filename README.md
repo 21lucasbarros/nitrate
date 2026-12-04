@@ -33,14 +33,14 @@ O site abre em [http://localhost:3000](http://localhost:3000). Ele precisa do ba
 
 O site roda numa VPS da Hostinger, num container Docker gerenciado pelo [Coolify](https://coolify.io), na mesma VPS da API ([api.nitrate.com.br](https://api.nitrate.com.br/health)).
 
-O `Dockerfile` instala as dependências com o Bun, roda o `next build` no Node e serve com `next start` na porta `3000`. As variáveis `NEXT_PUBLIC_*` são gravadas no JavaScript durante o build, então `NEXT_PUBLIC_API_URL` entra como argumento do build: mudar o valor exige um build novo.
+O `Dockerfile` instala as dependências com o Bun, roda o `next build` no Node e serve o output `standalone` (`node server.js`, sem o `node_modules` completo) na porta `3000`, com usuário sem privilégios e `HEALTHCHECK`. As variáveis `NEXT_PUBLIC_*` são gravadas no JavaScript durante o build, então `NEXT_PUBLIC_API_URL` entra como argumento do build: mudar o valor exige um build novo.
 
-A imagem não é compilada na VPS. A cada push na `main`, o workflow `.github/workflows/deploy.yml` roda o lint, faz o build da imagem no GitHub Actions, publica em `ghcr.io/21lucasbarros/nitrate` (tags `latest` e o sha do commit) e chama o webhook de deploy do Coolify, que só baixa a imagem e reinicia o container. O workflow usa:
+A imagem não é compilada na VPS. A cada push na `main`, o workflow `.github/workflows/deploy.yml` roda o lint, faz o build da imagem no GitHub Actions, publica em `ghcr.io/21lucasbarros/nitrate` (tags `latest` e o sha do commit) e chama o webhook de deploy do Coolify, que só baixa a imagem e reinicia o container. As actions ficam fixadas pelo SHA do commit. Os secrets do Coolify ficam no environment `production` do repositório (Settings → Environments). O workflow usa:
 
 | Nome                  | Tipo     | Uso                                                                  |
 | --------------------- | -------- | -------------------------------------------------------------------- |
-| `COOLIFY_WEBHOOK`     | secret   | URL de deploy do aplicativo no Coolify (aba Webhooks)                |
-| `COOLIFY_TOKEN`       | secret   | token de API do Coolify com permissão de deploy                      |
+| `COOLIFY_WEBHOOK`     | secret (environment `production`) | URL de deploy do aplicativo no Coolify (aba Webhooks)                |
+| `COOLIFY_TOKEN`       | secret (environment `production`) | token de API do Coolify com permissão de deploy                      |
 | `NEXT_PUBLIC_API_URL` | variable | opcional; padrão `https://api.nitrate.com.br`                        |
 
 Para testar a imagem localmente:

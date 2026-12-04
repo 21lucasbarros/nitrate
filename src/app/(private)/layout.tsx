@@ -2,23 +2,23 @@
 
 import { useEffect } from "react";
 import { usePathname, useRouter } from "next/navigation";
-import { useAuthToken } from "@/lib/hooks/use-auth-token";
+import { useSession } from "@/lib/hooks/use-session";
 
 export default function PrivateLayout({
   children,
 }: Readonly<{ children: React.ReactNode }>) {
   const router = useRouter();
   const pathname = usePathname();
-  const token = useAuthToken();
+  const session = useSession();
 
   useEffect(() => {
-    if (token === null) {
+    if (session === null) {
       router.replace(`/sign-in?redirect=${encodeURIComponent(pathname)}`);
     }
-  }, [token, pathname, router]);
+  }, [session, pathname, router]);
 
   // não renderiza nada até confirmar que há sessão, evitando "piscar" conteúdo privado
-  if (!token) return null;
+  if (!session) return null;
 
   return <>{children}</>;
 }
