@@ -30,7 +30,7 @@ export function availableCards(retro: AnnualRetrospective): AnnualCard[] {
   return ANNUAL_CARDS.filter((card) => {
     if (card === "favoritos") return retro.favorites.length > 0;
     if (card === "destaques") return retro.favorites.length > 0 || retro.topSeries.length > 0;
-    if (card === "series") return retro.seriesCount > 0;
+    if (card === "series") return retro.seriesCount > 0 && !!retro.seriesStats;
     return true;
   });
 }

@@ -373,6 +373,7 @@ function Highlight({ label, posterPath, title, subtitle, rating, liked, large }:
 
 function SeriesCard({ retro }: { retro: AnnualRetrospective }) {
   const stats = retro.seriesStats;
+  if (!stats) return null; // availableCards só oferece o card com os números das séries
   const binge = stats.bingeDay;
   const genre = stats.topGenres[0];
 

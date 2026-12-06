@@ -396,28 +396,35 @@ function FilmLink({ film }: { film: RetrospectiveFilm }) {
 
 /** o ano em séries: números, a mais acompanhada, o dia de maratona, as séries do ano, gêneros e criadores */
 function YearSeries({ retro }: { retro: AnnualRetrospective }) {
+  // sem os números das séries (backend anterior a eles), a seção fica só com as séries do ano
   const stats = retro.seriesStats;
-  const numbers: [string, React.ReactNode][] = [
-    ["Séries", retro.seriesCount],
-    ["Episódios", stats.episodes],
-    ["Temporadas", stats.seasons],
-    ["Séries inteiras", stats.completeSeries],
-    ["Nota média", stats.averageRating !== null ? stats.averageRating.toLocaleString("pt-BR") : "—"],
-  ];
-  const mostWatched = stats.mostWatched;
-  const binge = stats.bingeDay;
+  const numbers: [string, React.ReactNode][] = stats
+    ? [
+        ["Séries", retro.seriesCount],
+        ["Episódios", stats.episodes],
+        ["Temporadas", stats.seasons],
+        ["Séries inteiras", stats.completeSeries],
+        ["Nota média", stats.averageRating !== null ? stats.averageRating.toLocaleString("pt-BR") : "—"],
+      ]
+    : [];
+  const mostWatched = stats?.mostWatched ?? null;
+  const binge = stats?.bingeDay ?? null;
+  const genres = stats?.topGenres ?? [];
+  const creators = stats?.topCreators ?? [];
 
   return (
     <section className="pt-20">
       <SectionTitle eyebrow="Fora do cinema" title="Seu ano em séries" />
-      <dl className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 border-y border-foreground/10">
-        {numbers.map(([label, value]) => (
-          <div key={label} className="flex flex-col-reverse py-8 lg:px-6 lg:first:pl-0 lg:border-l lg:first:border-l-0 border-foreground/10">
-            <dt className="text-xs uppercase tracking-[0.15em] text-brand-slate/60 mt-2">{label}</dt>
-            <dd className="text-3xl sm:text-4xl font-semibold tracking-tight">{value}</dd>
-          </div>
-        ))}
-      </dl>
+      {numbers.length > 0 && (
+        <dl className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 border-y border-foreground/10">
+          {numbers.map(([label, value]) => (
+            <div key={label} className="flex flex-col-reverse py-8 lg:px-6 lg:first:pl-0 lg:border-l lg:first:border-l-0 border-foreground/10">
+              <dt className="text-xs uppercase tracking-[0.15em] text-brand-slate/60 mt-2">{label}</dt>
+              <dd className="text-3xl sm:text-4xl font-semibold tracking-tight">{value}</dd>
+            </div>
+          ))}
+        </dl>
+      )}
 
       {(mostWatched || binge) && (
         <div className="grid md:grid-cols-2 gap-6 mt-10">
@@ -444,7 +451,7 @@ function YearSeries({ retro }: { retro: AnnualRetrospective }) {
       )}
 
       {retro.topSeries.length > 1 && (
-        <ol className="mt-14 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-x-5 gap-y-8">
+        <ol className={`${numbers.length > 0 ? "mt-14" : ""} grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-x-5 gap-y-8`}>
           {retro.topSeries.map((entry, i) => (
             <li key={entry.series.id}>
               <Link href={seriesHref(entry.series)} className="group block">
@@ -474,13 +481,13 @@ function YearSeries({ retro }: { retro: AnnualRetrospective }) {
         </ol>
       )}
 
-      {(stats.topGenres.length > 0 || stats.topCreators.length > 0) && (
+      {(genres.length > 0 || creators.length > 0) && (
         <div className="grid lg:grid-cols-2 gap-x-16 gap-y-16 pt-16">
-          {stats.topGenres.length > 0 && (
-            <RankedBars eyebrow="O que você maratonou" title="Gêneros das séries" items={stats.topGenres} unit="série" total={retro.seriesCount} />
+          {genres.length > 0 && (
+            <RankedBars eyebrow="O que você maratonou" title="Gêneros das séries" items={genres} unit="série" total={retro.seriesCount} />
           )}
-          {stats.topCreators.length > 0 && (
-            <RankedBars eyebrow="Quem está por trás" title="Criadores do ano" items={stats.topCreators} unit="série" />
+          {creators.length > 0 && (
+            <RankedBars eyebrow="Quem está por trás" title="Criadores do ano" items={creators} unit="série" />
           )}
         </div>
       )}

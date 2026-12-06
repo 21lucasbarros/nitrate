@@ -63,7 +63,7 @@ export interface AnnualRetrospective {
   seriesCount: number; // séries diferentes
   seriesEntriesCount: number; // registros de séries
   topSeries: TopSeries[]; // a primeira é a série do ano
-  seriesStats: SeriesStats;
+  seriesStats?: SeriesStats; // opcional enquanto um backend anterior às séries estiver no ar
 }
 
 /** números das séries; gêneros e criadores contam séries diferentes, não registros */

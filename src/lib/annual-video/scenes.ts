@@ -62,7 +62,7 @@ export function timeline(retro: AnnualRetrospective): Scene[] {
   const ids: SceneId[] = ["intro", "numbers"];
   if (retro.favorites.length > 0) ids.push("favorites");
   if (retro.favorites.length > 0 || retro.topSeries.length > 0) ids.push("highlights");
-  if (retro.seriesCount > 0) ids.push("series");
+  if (retro.seriesCount > 0 && retro.seriesStats) ids.push("series");
   ids.push("months", "outro");
   const base = ids.reduce((sum, id) => sum + BASE_DURATION[id], 0);
   const scale = Math.max(1, MIN_DURATION / base);
@@ -85,8 +85,8 @@ export function posterPaths(retro: AnnualRetrospective): string[] {
   return [
     ...retro.favorites.map((f) => f.movie.posterPath),
     ...retro.topSeries.map((s) => s.series.posterPath),
-    retro.seriesStats.mostWatched?.series.posterPath ?? null,
-    retro.seriesStats.bingeDay?.series.posterPath ?? null,
+    retro.seriesStats?.mostWatched?.series.posterPath ?? null,
+    retro.seriesStats?.bingeDay?.series.posterPath ?? null,
     retro.firstFilm?.movie.posterPath ?? null,
     retro.lastFilm?.movie.posterPath ?? null,
   ].filter((p, i, all): p is string => !!p && all.indexOf(p) === i);
@@ -436,6 +436,7 @@ function highlight(d: Draw, label: string, posterPath: string | null, title: str
 /** o número de séries contando, o que foi registrado, os pôsteres das séries do ano e o dia de maratona */
 function series(d: Draw, retro: AnnualRetrospective, t: number) {
   const stats = retro.seriesStats;
+  if (!stats) return; // a timeline só inclui a cena com os números das séries
   d.title(retro.seriesCount === 1 ? "Minha série" : "Minhas séries", `de ${retro.year}`, at(t, 0, 0.5));
 
   const count = Math.round(at(t, 0.3, 1.4) * retro.seriesCount);
