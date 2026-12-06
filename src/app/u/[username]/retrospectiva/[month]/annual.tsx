@@ -31,7 +31,8 @@ import { useAnnualVideo } from "@/lib/hooks/use-annual-video";
 import { shareStoryFile, useStoryImage } from "@/lib/hooks/use-story-image";
 import { getMyAnnualRetrospective, getMyRetrospectiveMonths } from "@/lib/services/retrospective-service";
 import type { AnnualRetrospective, MonthCount, RetrospectiveFilm, TopSeries } from "@/lib/types/retrospective";
-import { compactDate, monthLabel, shortMonthName } from "@/utils/format";
+import type { Series } from "@/types/series";
+import { compactDate, monthLabel, shortDate, shortMonthName } from "@/utils/format";
 import { toRating } from "@/utils/rating";
 import { filmHref } from "@/utils/movie-link";
 import { seriesHref } from "@/utils/series-link";
@@ -194,7 +195,7 @@ function YearDossier({ retro, months }: { retro: AnnualRetrospective; months: st
 
             {retro.topActors.length > 0 && <Actors items={retro.topActors} />}
             {retro.averageRating !== null && <RatingChart distribution={retro.ratingDistribution} />}
-            {retro.topSeries.length > 1 && <YearSeries entries={retro.topSeries} />}
+            {retro.seriesCount > 0 && <YearSeries retro={retro} />}
           </>
         )}
 
@@ -392,40 +393,112 @@ function FilmLink({ film }: { film: RetrospectiveFilm }) {
   );
 }
 
-/** as séries do ano, pela mesma ordem da série do ano */
-function YearSeries({ entries }: { entries: TopSeries[] }) {
+/** o ano em séries: números, a mais acompanhada, o dia de maratona, as séries do ano, gêneros e criadores */
+function YearSeries({ retro }: { retro: AnnualRetrospective }) {
+  const stats = retro.seriesStats;
+  const numbers: [string, React.ReactNode][] = [
+    ["Séries", retro.seriesCount],
+    ["Episódios", stats.episodes],
+    ["Temporadas", stats.seasons],
+    ["Séries inteiras", stats.completeSeries],
+    ["Nota média", stats.averageRating !== null ? stats.averageRating.toLocaleString("pt-BR") : "—"],
+  ];
+  const mostWatched = stats.mostWatched;
+  const binge = stats.bingeDay;
+
   return (
     <section className="pt-20">
-      <SectionTitle eyebrow="Fora do cinema" title="Séries do ano" />
-      <ol className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-x-5 gap-y-8">
-        {entries.map((entry, i) => (
-          <li key={entry.series.id}>
-            <Link href={seriesHref(entry.series)} className="group block">
-              <div className="relative">
-                <Poster
-                  title={entry.series.name}
-                  posterPath={entry.series.posterPath}
-                  size="w342"
-                  sizes="220px"
-                  className="group-hover:ring-brand-orange/50 transition-all"
-                />
-                <span className="absolute -top-3 -left-3 flex items-center justify-center w-8 h-8 rounded-full bg-brand-orange text-white text-sm font-semibold shadow-lg">
-                  {i + 1}
-                </span>
-              </div>
-              <p className="mt-3 text-sm font-medium leading-tight group-hover:text-brand-blue transition-colors">{entry.series.name}</p>
-              <p className="mt-1 text-xs text-brand-slate">
-                {entry.entries} {entry.entries === 1 ? "registro" : "registros"}
-              </p>
-              <div className="flex items-center gap-1.5 mt-1.5">
-                {entry.rating !== null && <StarRating rating={toRating(entry.rating)} size={12} />}
-                {entry.liked && <HeartIcon size={12} weight="fill" className="text-brand-orange" />}
-              </div>
-            </Link>
-          </li>
+      <SectionTitle eyebrow="Fora do cinema" title="Seu ano em séries" />
+      <dl className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 border-y border-foreground/10">
+        {numbers.map(([label, value]) => (
+          <div key={label} className="flex flex-col-reverse py-8 lg:px-6 lg:first:pl-0 lg:border-l lg:first:border-l-0 border-foreground/10">
+            <dt className="text-xs uppercase tracking-[0.15em] text-brand-slate/60 mt-2">{label}</dt>
+            <dd className="text-3xl sm:text-4xl font-semibold tracking-tight">{value}</dd>
+          </div>
         ))}
-      </ol>
+      </dl>
+
+      {(mostWatched || binge) && (
+        <div className="grid md:grid-cols-2 gap-6 mt-10">
+          {mostWatched && (
+            <SeriesFact
+              label="A mais acompanhada"
+              series={mostWatched.series}
+              text={`${mostWatched.entries} ${mostWatched.entries === 1 ? "registro" : "registros"} no ano`}
+            />
+          )}
+          {binge && (
+            <SeriesFact
+              label={`Dia de maratona · ${shortDate(binge.date)}`}
+              series={binge.series}
+              // o nome da série já está no cartão: o texto só diz quanto do dia foi dela
+              text={
+                binge.seriesEntries === binge.entries
+                  ? `${binge.entries} registros no mesmo dia`
+                  : `${binge.entries} registros de série no mesmo dia, ${binge.seriesEntries} desta série`
+              }
+            />
+          )}
+        </div>
+      )}
+
+      {retro.topSeries.length > 1 && (
+        <ol className="mt-14 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-x-5 gap-y-8">
+          {retro.topSeries.map((entry, i) => (
+            <li key={entry.series.id}>
+              <Link href={seriesHref(entry.series)} className="group block">
+                <div className="relative">
+                  <Poster
+                    title={entry.series.name}
+                    posterPath={entry.series.posterPath}
+                    size="w342"
+                    sizes="220px"
+                    className="group-hover:ring-brand-orange/50 transition-all"
+                  />
+                  <span className="absolute -top-3 -left-3 flex items-center justify-center w-8 h-8 rounded-full bg-brand-orange text-white text-sm font-semibold shadow-lg">
+                    {i + 1}
+                  </span>
+                </div>
+                <p className="mt-3 text-sm font-medium leading-tight group-hover:text-brand-blue transition-colors">{entry.series.name}</p>
+                <p className="mt-1 text-xs text-brand-slate">
+                  {entry.entries} {entry.entries === 1 ? "registro" : "registros"}
+                </p>
+                <div className="flex items-center gap-1.5 mt-1.5">
+                  {entry.rating !== null && <StarRating rating={toRating(entry.rating)} size={12} />}
+                  {entry.liked && <HeartIcon size={12} weight="fill" className="text-brand-orange" />}
+                </div>
+              </Link>
+            </li>
+          ))}
+        </ol>
+      )}
+
+      {(stats.topGenres.length > 0 || stats.topCreators.length > 0) && (
+        <div className="grid lg:grid-cols-2 gap-x-16 gap-y-16 pt-16">
+          {stats.topGenres.length > 0 && (
+            <RankedBars eyebrow="O que você maratonou" title="Gêneros das séries" items={stats.topGenres} unit="série" total={retro.seriesCount} />
+          )}
+          {stats.topCreators.length > 0 && (
+            <RankedBars eyebrow="Quem está por trás" title="Criadores do ano" items={stats.topCreators} unit="série" />
+          )}
+        </div>
+      )}
     </section>
+  );
+}
+
+function SeriesFact({ label, series, text }: { label: string; series: Series; text: string }) {
+  return (
+    <Link href={seriesHref(series)} className="group flex items-center gap-5 rounded-md bg-surface p-5 hover:bg-surface-strong transition-colors">
+      <div className="w-20 shrink-0">
+        <Poster title={series.name} posterPath={series.posterPath} size="w185" sizes="80px" />
+      </div>
+      <div className="min-w-0">
+        <span className="text-xs font-bold tracking-[0.2em] uppercase text-brand-orange">{label}</span>
+        <p className="mt-1.5 text-xl font-medium tracking-tight leading-tight group-hover:text-brand-blue transition-colors">{series.name}</p>
+        <p className="mt-1 text-sm text-brand-slate">{text}</p>
+      </div>
+    </Link>
   );
 }
 

@@ -18,7 +18,7 @@ import { CHARCOAL, FilmStrip, HEIGHT, MUTED, ORANGE, PAPER, Ranking, SAFE_BOTTOM
  * retrospectiva é privada. A mensal não aceita parâmetros de consulta (308 para a URL sem eles).
  *
  * GET /u/{username}/retrospectiva/{ano}/story?card=favoritos — uma das imagens da retrospectiva
- * anual (resumo, favoritos, destaques ou meses); o resumo, que é o padrão, vai sem parâmetro.
+ * anual (resumo, favoritos, destaques, series ou meses); o resumo, que é o padrão, vai sem parâmetro.
  */
 
 const SESSION_COOKIE = "nitrate_session";

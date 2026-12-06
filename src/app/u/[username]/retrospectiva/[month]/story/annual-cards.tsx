@@ -1,5 +1,5 @@
 import type { AnnualRetrospective, RetrospectiveFilm, TopSeries } from "@/lib/types/retrospective";
-import { type AnnualCard, busiestMonth, countsLabel } from "@/lib/annual-retrospective";
+import { type AnnualCard, busiestMonth, countsLabel, seriesEntriesLabel } from "@/lib/annual-retrospective";
 import { monthLabel, shortMonthName } from "@/utils/format";
 import { posterUrl } from "@/utils/poster";
 import {
@@ -37,6 +37,7 @@ export function AnnualStory({ retro, card }: { retro: AnnualRetrospective; card:
       {card === "resumo" && <Summary retro={retro} />}
       {card === "favoritos" && <Favorites retro={retro} />}
       {card === "destaques" && <Highlights retro={retro} />}
+      {card === "series" && <SeriesCard retro={retro} />}
       {card === "meses" && <Months retro={retro} />}
     </div>
   );
@@ -365,6 +366,79 @@ function Highlight({ label, posterPath, title, subtitle, rating, liked, large }:
         <Marks rating={rating} liked={liked} size={34} />
       </div>
     </div>
+  );
+}
+
+/* ---------- séries ---------- */
+
+function SeriesCard({ retro }: { retro: AnnualRetrospective }) {
+  const stats = retro.seriesStats;
+  const binge = stats.bingeDay;
+  const genre = stats.topGenres[0];
+
+  return (
+    <Body retro={retro}>
+      <Title first={retro.seriesCount === 1 ? "Minha série" : "Minhas séries"} second={`de ${retro.year}`} />
+
+      <div style={{ display: "flex", alignItems: "flex-end", marginTop: 48 }}>
+        <span style={{ fontSize: 200, fontWeight: 600, color: ORANGE, lineHeight: 0.85, letterSpacing: -7 }}>
+          {String(retro.seriesCount)}
+        </span>
+        <div style={{ display: "flex", flexDirection: "column", marginLeft: 28, marginBottom: 10, fontSize: 36, color: "rgba(249,249,248,0.7)", lineHeight: 1.2 }}>
+          <span>{retro.seriesCount === 1 ? "série" : "séries"}</span>
+          <span>{retro.seriesCount === 1 ? "acompanhada" : "acompanhadas"}</span>
+        </div>
+        {stats.averageRating !== null && (
+          <div style={{ display: "flex", alignItems: "center", marginLeft: "auto", marginBottom: 14, fontSize: 56, fontWeight: 600 }}>
+            <Star size={44} />
+            <span style={{ marginLeft: 12 }}>{stats.averageRating.toLocaleString("pt-BR")}</span>
+          </div>
+        )}
+      </div>
+      <span style={{ fontSize: 32, color: MUTED, marginTop: 20 }}>{seriesEntriesLabel(stats)}</span>
+
+      {/* as séries do ano, na ordem da série do ano */}
+      <div style={{ display: "flex", flexDirection: "column", marginTop: 44, gap: 16 }}>
+        {retro.topSeries.slice(0, 4).map((entry, i) => (
+          <div key={entry.series.id} style={{ display: "flex", alignItems: "center", gap: 22 }}>
+            <span style={{ width: 44, fontSize: 40, fontWeight: 600, color: ORANGE }}>{String(i + 1)}</span>
+            <PosterImage path={entry.series.posterPath} width={80} height={120} />
+            <div style={{ display: "flex", flexDirection: "column", flex: 1, minWidth: 0 }}>
+              <ClampedTitle text={entry.series.name} fontSize={34} />
+              <div style={{ display: "flex", alignItems: "center", marginTop: 6, fontSize: 26, color: MUTED }}>
+                <span>{`${entry.entries} ${entry.entries === 1 ? "registro" : "registros"}`}</span>
+                {entry.rating !== null && <RatingValue rating={entry.rating} size={22} fontSize={26} />}
+              </div>
+            </div>
+          </div>
+        ))}
+      </div>
+
+      {/* dia de maratona e gênero das séries */}
+      {(binge || genre) && (
+        <div style={{ display: "flex", marginTop: "auto", paddingTop: 32, gap: 48 }}>
+          {binge && (
+            <div style={{ display: "flex", flexDirection: "column", flex: 1, minWidth: 0 }}>
+              <Label>{`Dia de maratona · ${binge.date.slice(8, 10)}/${binge.date.slice(5, 7)}`}</Label>
+              <span style={{ fontSize: 48, fontWeight: 600, color: ORANGE, letterSpacing: -1.5 }}>
+                {`${binge.entries} registros`}
+              </span>
+              <span style={{ display: "block", fontSize: 26, color: "rgba(249,249,248,0.75)", lineClamp: 2 }}>
+                {`${binge.seriesEntries} de ${binge.series.name}`}
+              </span>
+            </div>
+          )}
+          {genre && (
+            <div style={{ display: "flex", flexDirection: "column", flex: 1, minWidth: 0 }}>
+              <Label>Gênero das séries</Label>
+              <span style={{ display: "block", fontSize: genre.name.length > 14 ? 40 : 48, fontWeight: 600, color: ORANGE, letterSpacing: -1.5, lineHeight: 1.1, lineClamp: 2 }}>
+                {genre.name}
+              </span>
+            </div>
+          )}
+        </div>
+      )}
+    </Body>
   );
 }
 

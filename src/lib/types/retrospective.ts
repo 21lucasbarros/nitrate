@@ -63,6 +63,29 @@ export interface AnnualRetrospective {
   seriesCount: number; // séries diferentes
   seriesEntriesCount: number; // registros de séries
   topSeries: TopSeries[]; // a primeira é a série do ano
+  seriesStats: SeriesStats;
+}
+
+/** números das séries; gêneros e criadores contam séries diferentes, não registros */
+export interface SeriesStats {
+  episodes: number;
+  seasons: number; // temporadas inteiras
+  completeSeries: number; // séries inteiras
+  reviewsCount: number;
+  likesCount: number;
+  rewatchCount: number;
+  averageRating: number | null;
+  topGenres: RankedItem[];
+  topCreators: RankedItem[]; // só quem criou 2+ séries do ano
+  mostWatched: TopSeries | null; // a série com mais registros
+  bingeDay: BingeDay | null; // o dia com mais registros (3 ou mais)
+}
+
+export interface BingeDay {
+  date: string; // yyyy-mm-dd
+  entries: number; // registros de série no dia
+  series: Series; // a mais registrada no dia
+  seriesEntries: number; // registros dela no dia
 }
 
 export interface MonthCount {

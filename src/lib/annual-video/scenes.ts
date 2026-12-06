@@ -1,5 +1,5 @@
 import type { AnnualRetrospective, RetrospectiveFilm, TopSeries } from "../types/retrospective";
-import { busiestMonth, countsLabel } from "../annual-retrospective";
+import { busiestMonth, countsLabel, seriesEntriesLabel } from "../annual-retrospective";
 import { monthLabel, shortMonthName } from "@/utils/format";
 
 // Cenas do vídeo da retrospectiva anual, desenhadas num canvas 1080x1920. Cada cena é uma função
@@ -35,7 +35,7 @@ export interface VideoAssets {
   posters: Map<string, HTMLImageElement | null>;
 }
 
-type SceneId = "intro" | "numbers" | "favorites" | "highlights" | "months" | "outro";
+type SceneId = "intro" | "numbers" | "favorites" | "highlights" | "series" | "months" | "outro";
 
 // duração de cada cena com todos os dados; as que faltam saem e as outras esticam até 30 s
 const BASE_DURATION: Record<SceneId, number> = {
@@ -43,6 +43,7 @@ const BASE_DURATION: Record<SceneId, number> = {
   numbers: 5,
   favorites: 7,
   highlights: 5,
+  series: 5,
   months: 5,
   outro: 5,
 };
@@ -59,6 +60,7 @@ export function timeline(retro: AnnualRetrospective): Scene[] {
   const ids: SceneId[] = ["intro", "numbers"];
   if (retro.favorites.length > 0) ids.push("favorites");
   if (retro.favorites.length > 0 || retro.topSeries.length > 0) ids.push("highlights");
+  if (retro.seriesCount > 0) ids.push("series");
   ids.push("months", "outro");
   const scale = DURATION / ids.reduce((sum, id) => sum + BASE_DURATION[id], 0);
   let start = 0;
@@ -74,6 +76,8 @@ export function posterPaths(retro: AnnualRetrospective): string[] {
   return [
     ...retro.favorites.map((f) => f.movie.posterPath),
     ...retro.topSeries.map((s) => s.series.posterPath),
+    retro.seriesStats.mostWatched?.series.posterPath ?? null,
+    retro.seriesStats.bingeDay?.series.posterPath ?? null,
     retro.firstFilm?.movie.posterPath ?? null,
     retro.lastFilm?.movie.posterPath ?? null,
   ].filter((p, i, all): p is string => !!p && all.indexOf(p) === i);
@@ -102,6 +106,7 @@ export function drawFrame(ctx: CanvasRenderingContext2D, retro: AnnualRetrospect
     case "numbers": numbers(d, retro, local); break;
     case "favorites": favorites(d, retro, local); break;
     case "highlights": highlights(d, retro, local); break;
+    case "series": series(d, retro, local); break;
     case "months": months(d, retro, local); break;
     case "outro": outro(d, retro, local); break;
   }
@@ -417,6 +422,58 @@ function highlight(d: Draw, label: string, posterPath: string | null, title: str
     next += 62;
   }
   d.marks(rating, liked, x, next, 38);
+}
+
+/** o número de séries contando, o que foi registrado, os pôsteres das séries do ano e o dia de maratona */
+function series(d: Draw, retro: AnnualRetrospective, t: number) {
+  const stats = retro.seriesStats;
+  d.title(retro.seriesCount === 1 ? "Minha série" : "Minhas séries", `de ${retro.year}`, at(t, 0, 0.5));
+
+  const count = Math.round(at(t, 0.3, 1.4) * retro.seriesCount);
+  d.text(String(count), LEFT - 10, SAFE_TOP + 560, { size: 260, color: ORANGE, alpha: at(t, 0.2, 0.3) });
+  d.ctx.font = d.font(260);
+  const countW = d.ctx.measureText(String(retro.seriesCount)).width;
+  d.enter(at(t, 0.5, 0.5), 0, 20, () => {
+    d.text(retro.seriesCount === 1 ? "série" : "séries", LEFT + countW + 24, SAFE_TOP + 500, { size: 56 });
+    if (stats.averageRating !== null) d.marks(stats.averageRating, false, LEFT + countW + 24, SAFE_TOP + 560, 40);
+  });
+  d.enter(at(t, 0.9, 0.5), 0, 20, () =>
+    d.text(seriesEntriesLabel(stats), LEFT, SAFE_TOP + 650, { size: 38, color: MUTED, maxWidth: RIGHT - LEFT }),
+  );
+
+  // até 4 pôsteres lado a lado, entrando um a um
+  const shown = retro.topSeries.slice(0, 4);
+  const gap = 24;
+  const posterW = (RIGHT - LEFT - gap * 3) / 4;
+  const posterH = posterW * 1.5;
+  const rowTop = SAFE_TOP + 720;
+  shown.forEach((entry, i) => {
+    const x = LEFT + i * (posterW + gap);
+    d.enter(at(t, 1.2 + i * 0.3, 0.5), 0, 40, () => {
+      d.poster(entry.series.posterPath, x, rowTop, posterW, posterH, 8);
+      d.text(entry.series.name, x, rowTop + posterH + 40, { size: 26, maxWidth: posterW, lines: 2, lineHeight: 30 });
+    });
+  });
+
+  // dia de maratona; sem ele, o gênero das séries
+  const factTop = rowTop + (shown.length > 0 ? posterH + 170 : 40);
+  const binge = stats.bingeDay;
+  const genre = stats.topGenres[0];
+  d.enter(at(t, 2.6, 0.6), 0, 30, () => {
+    if (binge) {
+      d.text(`Dia de maratona · ${binge.date.slice(8, 10)}/${binge.date.slice(5, 7)}`, LEFT, factTop, { size: 34, color: MUTED });
+      d.text(`${binge.entries} registros, ${binge.seriesEntries} de ${binge.series.name}`, LEFT, factTop + 64, {
+        size: 46,
+        color: ORANGE,
+        maxWidth: RIGHT - LEFT,
+        lines: 2,
+        lineHeight: 54,
+      });
+    } else if (genre) {
+      d.text("Gênero das séries", LEFT, factTop, { size: 34, color: MUTED });
+      d.text(genre.name, LEFT, factTop + 72, { size: 64, color: ORANGE, maxWidth: RIGHT - LEFT });
+    }
+  });
 }
 
 /** as barras dos 12 meses crescendo em sequência e o mês mais cinéfilo */
