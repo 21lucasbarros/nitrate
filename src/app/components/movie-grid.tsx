@@ -6,6 +6,7 @@ import { toRating } from "@/utils/rating";
 import { filmHref } from "@/utils/movie-link";
 import { StarRating } from "./ui/star-rating";
 import { Poster } from "./ui/poster";
+import type { PosterSize } from "@/utils/poster";
 
 export interface MovieGridItem {
   movie: { id: number | string; slug?: string | null; title: string; posterPath: string | null; releaseYear?: number | null };
@@ -49,6 +50,74 @@ const SPROCKETS = "repeating-linear-gradient(to bottom, transparent 0 5px, rgba(
 // o efeito aparece tanto no hover quanto no foco pelo teclado
 const reveal = "group-hover:translate-x-0 group-focus-visible:translate-x-0";
 
+/** classes do link em volta do FilmPoster: o pôster sobe um pouco no hover e no foco */
+export const POSTER_LINK =
+  "group block rounded-md outline-none transition-transform duration-300 ease-out hover:-translate-y-1 focus-visible:-translate-y-1 motion-reduce:transition-none motion-reduce:hover:translate-y-0 motion-reduce:focus-visible:translate-y-0";
+
+/** O pôster com o efeito de película do hover (anel, granulado, perfurações e o painel com o título).
+ *  Vai dentro de um link com POSTER_LINK, que tem o `group`. */
+export function FilmPoster({ movie, size, sizes, badge, watched, caption, showTitle = true }: {
+  movie: { title: string; posterPath: string | null; releaseYear?: number | null };
+  size?: PosterSize;
+  sizes?: string;
+  badge?: React.ReactNode;
+  watched?: boolean;
+  caption?: React.ReactNode;
+  /** título e ano no painel do hover; desligado quando o título já aparece abaixo do pôster */
+  showTitle?: boolean;
+}) {
+  return (
+    <div className="relative overflow-hidden rounded-md transition-shadow duration-300 group-hover:ring-2 group-hover:ring-brand-orange/80 group-hover:shadow-[0_10px_30px_-8px_rgba(255,122,51,0.45)] group-focus-visible:ring-2 group-focus-visible:ring-brand-orange/80">
+      <Poster title={movie.title} posterPath={movie.posterPath} size={size} sizes={sizes} />
+      {badge && (
+        <span className="pointer-events-none absolute top-1.5 left-1.5 inline-flex items-center gap-1 h-6 px-1.5 rounded-md bg-black/75 backdrop-blur-sm text-[11px] font-semibold tabular-nums text-white ring-1 ring-white/10">
+          {badge}
+        </span>
+      )}
+      {/* com o mouse no olho, a pílula abre para o lado e mostra "Já assistido";
+          o title vazio esconde o title do link (o nome do filme) enquanto isso */}
+      {watched && (
+        <span
+          title=""
+          className="group/eye absolute top-1.5 right-1.5 inline-flex items-center h-6 pl-[5px] pr-[5px] rounded-full bg-black/75 backdrop-blur-sm text-brand-emerald ring-1 ring-white/10"
+        >
+          <span className="max-w-0 overflow-hidden whitespace-nowrap text-[11px] font-semibold text-white transition-[max-width,margin] duration-200 ease-out group-hover/eye:max-w-24 group-hover/eye:mr-1 group-hover/eye:ml-0.5 motion-reduce:transition-none">
+            Já assistido
+          </span>
+          <EyeIcon size={14} weight="fill" aria-label="Já assistido" className="shrink-0" />
+        </span>
+      )}
+      <div
+        aria-hidden="true"
+        style={{ backgroundImage: GRAIN }}
+        className="pointer-events-none absolute inset-0 opacity-0 mix-blend-overlay transition-opacity duration-300 group-hover:opacity-40 group-focus-visible:opacity-40"
+      />
+      <div aria-hidden="true" className={`pointer-events-none absolute inset-y-0 left-0 w-2 bg-black/70 -translate-x-full transition-transform duration-300 motion-reduce:transition-none ${reveal}`}>
+        <div className="absolute inset-y-0 left-[2.5px] w-[3px]" style={{ backgroundImage: SPROCKETS }} />
+      </div>
+      <div aria-hidden="true" className={`pointer-events-none absolute inset-y-0 right-0 w-2 bg-black/70 translate-x-full transition-transform duration-300 motion-reduce:transition-none ${reveal}`}>
+        <div className="absolute inset-y-0 right-[2.5px] w-[3px]" style={{ backgroundImage: SPROCKETS }} />
+      </div>
+      {/* painel que sobe com título, ano e o contexto da aba */}
+      {(showTitle || caption) && (
+        <div className="pointer-events-none absolute inset-x-0 bottom-0 px-3 pt-10 pb-2 bg-linear-to-t from-black/95 via-black/75 to-transparent translate-y-full transition-transform duration-300 ease-out group-hover:translate-y-0 group-focus-visible:translate-y-0 motion-reduce:transition-none">
+          {showTitle && (
+            <p className="text-[12px] font-semibold leading-tight text-white line-clamp-2">
+              {movie.title}
+              {movie.releaseYear && <span className="font-normal text-white/55"> {movie.releaseYear}</span>}
+            </p>
+          )}
+          {caption && (
+            <span className="mt-1 flex items-center gap-1 text-[10px] uppercase tracking-wider text-white/65 whitespace-nowrap overflow-hidden">
+              {caption}
+            </span>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
 export function MovieGrid({ items, variant = "default", showTitles = false }: MovieGridProps) {
   const cols =
     variant === "compact"
@@ -73,61 +142,17 @@ export function MovieGrid({ items, variant = "default", showTitles = false }: Mo
               onOpen();
             }}
             aria-haspopup={onOpen ? "dialog" : undefined}
-            className="group block rounded-md outline-none transition-transform duration-300 ease-out hover:-translate-y-1 focus-visible:-translate-y-1 motion-reduce:transition-none motion-reduce:hover:translate-y-0 motion-reduce:focus-visible:translate-y-0"
+            className={POSTER_LINK}
             title={showTitles ? movie.title : undefined}
           >
-            <div className="relative overflow-hidden rounded-md transition-shadow duration-300 group-hover:ring-2 group-hover:ring-brand-orange/80 group-hover:shadow-[0_10px_30px_-8px_rgba(255,122,51,0.45)] group-focus-visible:ring-2 group-focus-visible:ring-brand-orange/80">
-              <Poster
-                title={movie.title}
-                posterPath={movie.posterPath}
-                sizes="(min-width: 1024px) 180px, 30vw"
-              />
-              {badge && (
-                <span className="pointer-events-none absolute top-1.5 left-1.5 inline-flex items-center gap-1 h-6 px-1.5 rounded-md bg-black/75 backdrop-blur-sm text-[11px] font-semibold tabular-nums text-white ring-1 ring-white/10">
-                  {badge}
-                </span>
-              )}
-              {/* com o mouse no olho, a pílula abre para o lado e mostra "Já assistido";
-                  o title vazio esconde o title do link (o nome do filme) enquanto isso */}
-              {watched && (
-                <span
-                  title=""
-                  className="group/eye absolute top-1.5 right-1.5 inline-flex items-center h-6 pl-[5px] pr-[5px] rounded-full bg-black/75 backdrop-blur-sm text-brand-emerald ring-1 ring-white/10"
-                >
-                  <span className="max-w-0 overflow-hidden whitespace-nowrap text-[11px] font-semibold text-white transition-[max-width,margin] duration-200 ease-out group-hover/eye:max-w-24 group-hover/eye:mr-1 group-hover/eye:ml-0.5 motion-reduce:transition-none">
-                    Já assistido
-                  </span>
-                  <EyeIcon size={14} weight="fill" aria-label="Já assistido" className="shrink-0" />
-                </span>
-              )}
-              <div
-                aria-hidden="true"
-                style={{ backgroundImage: GRAIN }}
-                className="pointer-events-none absolute inset-0 opacity-0 mix-blend-overlay transition-opacity duration-300 group-hover:opacity-40 group-focus-visible:opacity-40"
-              />
-              <div aria-hidden="true" className={`pointer-events-none absolute inset-y-0 left-0 w-2 bg-black/70 -translate-x-full transition-transform duration-300 motion-reduce:transition-none ${reveal}`}>
-                <div className="absolute inset-y-0 left-[2.5px] w-[3px]" style={{ backgroundImage: SPROCKETS }} />
-              </div>
-              <div aria-hidden="true" className={`pointer-events-none absolute inset-y-0 right-0 w-2 bg-black/70 translate-x-full transition-transform duration-300 motion-reduce:transition-none ${reveal}`}>
-                <div className="absolute inset-y-0 right-[2.5px] w-[3px]" style={{ backgroundImage: SPROCKETS }} />
-              </div>
-              {/* painel que sobe com título, ano e o contexto da aba; com showTitles o título já está embaixo */}
-              {(!showTitles || caption) && (
-                <div className="pointer-events-none absolute inset-x-0 bottom-0 px-3 pt-10 pb-2 bg-linear-to-t from-black/95 via-black/75 to-transparent translate-y-full transition-transform duration-300 ease-out group-hover:translate-y-0 group-focus-visible:translate-y-0 motion-reduce:transition-none">
-                  {!showTitles && (
-                    <p className="text-[12px] font-semibold leading-tight text-white line-clamp-2">
-                      {movie.title}
-                      {movie.releaseYear && <span className="font-normal text-white/55"> {movie.releaseYear}</span>}
-                    </p>
-                  )}
-                  {caption && (
-                    <span className="mt-1 flex items-center gap-1 text-[10px] uppercase tracking-wider text-white/65 whitespace-nowrap overflow-hidden">
-                      {caption}
-                    </span>
-                  )}
-                </div>
-              )}
-            </div>
+            <FilmPoster
+              movie={movie}
+              sizes="(min-width: 1024px) 180px, 30vw"
+              badge={badge}
+              watched={watched}
+              caption={caption}
+              showTitle={!showTitles}
+            />
             {showTitles && (
               <p className="mt-2 text-sm leading-snug line-clamp-2 group-hover:text-brand-blue transition-colors">
                 {movie.title}{" "}

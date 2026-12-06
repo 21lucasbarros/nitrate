@@ -20,7 +20,7 @@ import { IconButton } from "./ui/icon-button";
 import { Modal } from "./ui/modal";
 import { SearchInput } from "./ui/search-input";
 import { MovieThumb } from "./ui/movie-thumb";
-import { Poster } from "./ui/poster";
+import { FilmPoster, POSTER_LINK } from "./movie-grid";
 
 /** Os filmes favoritos no topo do perfil, na ordem escolhida. */
 export function FavoriteFilms({ films, isMe, onEdit }: { films: Movie[]; isMe: boolean; onEdit: () => void }) {
@@ -43,14 +43,9 @@ export function FavoriteFilms({ films, isMe, onEdit }: { films: Movie[]; isMe: b
     <ol className="flex flex-wrap justify-center gap-3 sm:gap-4">
       {films.map((film) => (
         <li key={film.id} className={item}>
-          <Link href={filmHref(film)} title={film.releaseYear ? `${film.title} (${film.releaseYear})` : film.title} className="group block">
-            <Poster
-              title={film.title}
-              posterPath={film.posterPath}
-              size="w342"
-              sizes="(min-width: 640px) 210px, 30vw"
-              className="group-hover:ring-2 group-hover:ring-brand-orange transition-shadow"
-            />
+          {/* o mesmo hover dos outros pôsteres; o título aparece no painel, sem o title do link */}
+          <Link href={filmHref(film)} className={POSTER_LINK}>
+            <FilmPoster movie={film} size="w342" sizes="(min-width: 640px) 210px, 30vw" />
           </Link>
         </li>
       ))}
