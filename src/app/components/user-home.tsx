@@ -13,7 +13,7 @@ import { getMySeriesFeed, getRecentSeriesReviews, getUserSeriesWatchlist } from 
 import { getFriendsLists, getOfficialLists, getPopularLists } from "@/lib/services/list-service";
 import { getMyRetrospectiveMonths } from "@/lib/services/retrospective-service";
 import { cachedFetcher } from "@/lib/cache";
-import { currentMonth, monthLabel, shiftMonth } from "@/utils/format";
+import { currentMonth, monthLabel, retrospectiveYear, shiftMonth } from "@/utils/format";
 import { seriesHref } from "@/utils/series-link";
 import type { MovieList } from "@/lib/types/list";
 import type { WatchlistItem } from "@/lib/types/review";
@@ -83,6 +83,10 @@ export default function UserHome({ user }: { user: UserProfile }) {
     : retroMonths.data?.includes(currentMonth())
       ? currentMonth()
       : null;
+  // em dezembro e janeiro, a retrospectiva do ano toma o lugar da do mês (se o ano teve algum registro)
+  const month = new Date().getMonth();
+  const retroYear = retrospectiveYear();
+  const showYear = (month === 11 || month === 0) && !!retroMonths.data?.some((m) => m.startsWith(`${retroYear}-`));
 
   const watchlistIds = new Set(watchlist.data?.map((item) => item.movie.id));
   const discover = (movies.data?.items ?? []).filter((movie) => !watchlistIds.has(movie.id)).slice(0, 12);
@@ -140,7 +144,25 @@ export default function UserHome({ user }: { user: UserProfile }) {
         )}
       </section>
 
-      {retroMonth && (
+      {showYear ? (
+        <Link
+          href={`/u/${user.username}/retrospectiva/${retroYear}`}
+          className="group mt-10 flex items-center justify-between gap-6 rounded-md bg-surface px-5 py-4 hover:bg-surface-strong transition-colors"
+        >
+          <span className="flex items-center gap-4">
+            <SparkleIcon size={22} weight="fill" className="shrink-0 text-brand-orange" />
+            <span>
+              <span className="block text-[11px] font-semibold tracking-[0.15em] uppercase text-brand-orange">
+                Retrospectiva {retroYear}
+              </span>
+              <span className="block mt-0.5 font-medium">
+                Seu ano no cinema: favoritos, filme e série do ano e o ano mês a mês
+              </span>
+            </span>
+          </span>
+          <ArrowRightIcon size={20} weight="bold" className="shrink-0 text-brand-slate group-hover:translate-x-1 group-hover:text-foreground transition-all" />
+        </Link>
+      ) : retroMonth && (
         <Link
           href={`/u/${user.username}/retrospectiva/${retroMonth}`}
           className="group mt-10 flex items-center justify-between gap-6 rounded-md bg-surface px-5 py-4 hover:bg-surface-strong transition-colors"

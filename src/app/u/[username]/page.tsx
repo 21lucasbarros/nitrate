@@ -71,7 +71,7 @@ import type { FilmEntry, MovieReview } from "@/lib/types/review";
 import type { Page } from "@/lib/types/page";
 import type { FavoritePeopleKind } from "@/types/person";
 import { getMovieCredits } from "@/lib/services/movie-service";
-import { compactDate, timeAgo } from "@/utils/format";
+import { compactDate, retrospectiveYear, timeAgo } from "@/utils/format";
 import { filmHref } from "@/utils/movie-link";
 import { backdropUrl } from "@/utils/poster";
 import { sameUsername } from "@/utils/username";
@@ -397,10 +397,10 @@ function Profile() {
             {/* a retrospectiva é só do dono do diário */}
             {isMe && user.filmsCount > 0 && (
               <Link
-                href={`/u/${user.username}/retrospectiva`}
+                href={`/u/${user.username}/retrospectiva/${retrospectiveYear()}`}
                 className="inline-flex items-center gap-1.5 h-9 px-3.5 rounded-md bg-brand-orange/10 ring-1 ring-brand-orange/30 text-sm font-medium text-brand-orange hover:bg-brand-orange/20 transition-colors"
               >
-                <SparkleIcon size={14} weight="fill" /> Retrospectiva {new Date().getFullYear()}
+                <SparkleIcon size={14} weight="fill" /> Retrospectiva {retrospectiveYear()}
               </Link>
             )}
             {/* importar só aparece enquanto o diário está vazio: depois fica no menu da conta */}

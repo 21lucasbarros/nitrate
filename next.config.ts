@@ -27,6 +27,8 @@ const csp = [
   // blob: é a prévia da foto no recorte do avatar e da imagem dos Stories
   `img-src 'self' data: blob: ${tmdbImages} ${api}`,
   `connect-src 'self' ${api}`,
+  // blob: é a prévia do vídeo da retrospectiva, gerado no próprio aparelho
+  "media-src 'self' blob:",
   "font-src 'self' data:",
   "frame-ancestors 'none'",
   "object-src 'none'",

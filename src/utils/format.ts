@@ -56,6 +56,11 @@ export function shortDate(isoDate: string): string {
 
 const SHORT_MONTHS = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"];
 
+/** "out" a partir de "2026-10" */
+export function shortMonthName(yearMonth: string): string {
+  return SHORT_MONTHS[Number(yearMonth.slice(5, 7)) - 1];
+}
+
 /** "1 nov" no ano atual, "1 nov 2024" nos outros: cabe numa linha por cima do pôster */
 export function compactDate(isoDate: string): string {
   const [year, month, day] = isoDate.split("-").map(Number);
@@ -98,4 +103,10 @@ export function shiftMonth(yearMonth: string, delta: number): string {
 /** mês atual no formato "2026-11" */
 export function currentMonth(): string {
   return todayIso().slice(0, 7);
+}
+
+/** o ano da retrospectiva anual em destaque: o atual, ou o anterior enquanto for janeiro */
+export function retrospectiveYear(): number {
+  const now = new Date();
+  return now.getMonth() === 0 ? now.getFullYear() - 1 : now.getFullYear();
 }

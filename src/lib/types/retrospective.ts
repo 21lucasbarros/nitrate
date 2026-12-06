@@ -40,3 +40,40 @@ export interface RetrospectiveSeries {
   liked: boolean;
   watchedOn: string; // yyyy-mm-dd
 }
+
+// Espelha AnnualRetrospectiveDTO do backend
+export interface AnnualRetrospective {
+  username: string;
+  name: string;
+  year: number;
+  filmsCount: number; // registros de filmes (reassistidos contam de novo)
+  reviewsCount: number;
+  likesCount: number;
+  rewatchCount: number;
+  daysWatched: number; // dias diferentes com algum filme ou série
+  averageRating: number | null;
+  ratingDistribution: Record<string, number>; // "0.5" .. "5.0"
+  topDirectors: RankedItem[];
+  topGenres: RankedItem[];
+  topActors: RankedItem[]; // só quem aparece em 3+ filmes do ano
+  favorites: RetrospectiveFilm[]; // até 10, sem repetir filme
+  firstFilm: RetrospectiveFilm | null;
+  lastFilm: RetrospectiveFilm | null;
+  months: MonthCount[]; // os 12 meses, de janeiro a dezembro
+  seriesCount: number; // séries diferentes
+  seriesEntriesCount: number; // registros de séries
+  topSeries: TopSeries[]; // a primeira é a série do ano
+}
+
+export interface MonthCount {
+  month: string; // "2026-01"
+  films: number;
+  series: number;
+}
+
+export interface TopSeries {
+  series: Series;
+  rating: number | null; // a maior nota da série no ano
+  liked: boolean;
+  entries: number; // quantos registros a série teve no ano
+}
