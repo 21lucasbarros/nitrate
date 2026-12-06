@@ -1,13 +1,13 @@
 import type { AnnualRetrospective } from "../types/retrospective";
 import { posterUrl } from "@/utils/poster";
 import { buildMp4, type Mp4Sample } from "./mp4";
-import { drawFrame, DURATION, FPS, HEIGHT, posterPaths, timeline, type VideoAssets, WIDTH } from "./scenes";
+import { drawFrame, FPS, HEIGHT, posterPaths, timeline, type VideoAssets, videoDuration, WIDTH } from "./scenes";
 
 // Vídeo da retrospectiva anual gerado no próprio aparelho: as cenas são desenhadas num canvas e
 // codificadas em H.264 pelo WebCodecs (com o chip de vídeo do celular), sem passar pelo servidor.
 // Sem WebCodecs (aparelhos antigos), o vídeo não aparece e ficam as imagens.
 
-const BITRATE = 4_000_000; // ~15 MB em 30 s; gráficos chapados ficam nítidos com bem menos
+const BITRATE = 4_000_000; // teto de ~18 MB em 35 s; gráficos chapados ficam nítidos com bem menos
 const KEYFRAME_EVERY = FPS * 2;
 
 // High, Main e Baseline no nível 4.0 (cabe 1080x1920 a 30 fps): o primeiro que o aparelho aceitar
@@ -110,7 +110,7 @@ export async function renderAnnualVideo(retro: AnnualRetrospective, { canvas, co
   encoder.configure(config);
 
   const scenes = timeline(retro);
-  const total = DURATION * FPS;
+  const total = videoDuration(retro) * FPS;
   const frameDuration = 1_000_000 / FPS;
   try {
     for (let i = 0; i < total; i++) {

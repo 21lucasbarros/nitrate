@@ -9,7 +9,9 @@ import { monthLabel, shortMonthName } from "@/utils/format";
 export const WIDTH = 1080;
 export const HEIGHT = 1920;
 export const FPS = 30;
-export const DURATION = 30; // segundos
+// o vídeo dura a soma das cenas que a pessoa tem, mas nunca menos que isso (as cenas esticam);
+// com todas, passa um pouco (35 s), bem dentro dos 60 s de um Story
+const MIN_DURATION = 30; // segundos
 
 const CHARCOAL = "#1D2128";
 const STRIP = "#0B0D10";
@@ -37,7 +39,7 @@ export interface VideoAssets {
 
 type SceneId = "intro" | "numbers" | "favorites" | "highlights" | "series" | "months" | "outro";
 
-// duração de cada cena com todos os dados; as que faltam saem e as outras esticam até 30 s
+// duração de cada cena; as que faltam saem, e se o total ficar abaixo de MIN_DURATION as outras esticam
 const BASE_DURATION: Record<SceneId, number> = {
   intro: 3,
   numbers: 5,
@@ -62,13 +64,20 @@ export function timeline(retro: AnnualRetrospective): Scene[] {
   if (retro.favorites.length > 0 || retro.topSeries.length > 0) ids.push("highlights");
   if (retro.seriesCount > 0) ids.push("series");
   ids.push("months", "outro");
-  const scale = DURATION / ids.reduce((sum, id) => sum + BASE_DURATION[id], 0);
+  const base = ids.reduce((sum, id) => sum + BASE_DURATION[id], 0);
+  const scale = Math.max(1, MIN_DURATION / base);
   let start = 0;
   return ids.map((id) => {
     const scene = { id, start, duration: BASE_DURATION[id] * scale };
     start += scene.duration;
     return scene;
   });
+}
+
+/** duração do vídeo em segundos: onde termina a última cena */
+export function videoDuration(retro: AnnualRetrospective): number {
+  const last = timeline(retro).at(-1);
+  return last ? Math.round(last.start + last.duration) : MIN_DURATION;
 }
 
 /** os caminhos de pôster que o vídeo usa, para carregar antes de desenhar */

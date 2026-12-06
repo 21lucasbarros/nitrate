@@ -27,6 +27,7 @@ import {
   YEAR_PATTERN,
 } from "@/lib/annual-retrospective";
 import { useFetch } from "@/lib/hooks/use-fetch";
+import { videoDuration } from "@/lib/annual-video/scenes";
 import { useAnnualVideo } from "@/lib/hooks/use-annual-video";
 import { shareStoryFile, useStoryImage } from "@/lib/hooks/use-story-image";
 import { getMyAnnualRetrospective, getMyRetrospectiveMonths } from "@/lib/services/retrospective-service";
@@ -567,7 +568,7 @@ function ShareGallery({ retro }: { retro: AnnualRetrospective }) {
         </h2>
         <p className="mt-2 text-foreground/60 font-light max-w-md">
           {isVideo
-            ? "30 segundos do seu ano, gerados aqui mesmo no seu aparelho, sem sair dele. "
+            ? `${videoDuration(retro)} segundos do seu ano, gerados aqui mesmo no seu aparelho, sem sair dele. `
             : "A retrospectiva é só sua; o que você compartilha são as imagens. "}
           No celular, escolha <strong className="font-medium text-foreground/80">Instagram → Stories</strong> na hora de compartilhar.
         </p>
