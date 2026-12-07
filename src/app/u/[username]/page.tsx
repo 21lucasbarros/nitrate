@@ -709,7 +709,15 @@ function Profile() {
           />
         )}
 
-        {tab === "conquistas" && <ProfileAchievements username={user.username} name={user.name} isMe={isMe} />}
+        {tab === "conquistas" && (
+          <ProfileAchievements
+            username={user.username}
+            name={user.name}
+            isMe={isMe}
+            relicsHidden={user.relicsHidden}
+            onRelicsHiddenChange={(relicsHidden) => profile.setData({ ...user, relicsHidden })}
+          />
+        )}
 
         {tab === "listas" && (
           <div>

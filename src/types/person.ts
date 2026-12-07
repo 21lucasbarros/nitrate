@@ -55,8 +55,15 @@ export interface PersonProgress {
   watchedSeriesTmdbIds?: number[]; // séries, idem
 }
 
-// Espelha AchievementDTO: conquista do perfil
-export type AchievementType = "FILMOGRAFIA_COMPLETA" | "MAIOR_FAN" | "MAIOR_FAN_USUARIO";
+// Espelha AchievementDTO: conquista do perfil. Nas de franquia (as relíquias), `person` é a franquia:
+// `tmdbId` é o id da coleção, `profilePath` o pôster dela e `slug` o endereço da página
+export type AchievementType =
+  | "FILMOGRAFIA_COMPLETA"
+  | "MAIOR_FAN"
+  | "MAIOR_FAN_USUARIO"
+  | "FRANQUIA_COMPLETA"
+  | "RELIQUIA_SECRETA"
+  | "ERA_COMPLETA"; // uma era da franquia (o 007 de um ator): aqui `person` é o ator e `slug` o endereço da franquia
 
 export interface Achievement {
   id: number;
@@ -72,11 +79,25 @@ export interface Achievement {
   films: number; // quantos filmes eram quando foi conquistada
   hidden: boolean; // só a dona recebe as ocultas
   achievedAt: string;
+  rarity?: number | null; // nas relíquias: % das contas do Nitrate que têm a mesma (o backend antigo não manda)
+  franchiseTmdbId?: number | null; // nas relíquias: a coleção do TMDB da franquia
 }
 
 /** "Maior fã" de uma pessoa do TMDB ou de uma conta do Nitrate */
 export function isSuperfan(type: AchievementType): boolean {
   return type === "MAIOR_FAN" || type === "MAIOR_FAN_USUARIO";
+}
+
+/** as conquistas de franquia: a da franquia completa, a secreta e a de cada era */
+export function isRelic(type: AchievementType): boolean {
+  return type === "FRANQUIA_COMPLETA" || type === "RELIQUIA_SECRETA" || type === "ERA_COMPLETA";
+}
+
+export function achievementLabel(type: AchievementType): string {
+  if (isSuperfan(type)) return "Maior fã";
+  if (type === "RELIQUIA_SECRETA") return "Relíquia secreta";
+  if (type === "ERA_COMPLETA") return "Relíquia de era";
+  return type === "FRANQUIA_COMPLETA" ? "Relíquia" : "Filmografia completa";
 }
 
 // Espelha FavoritePeopleDTO: as duas listas, cada uma em ordem

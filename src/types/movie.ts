@@ -5,6 +5,7 @@ export interface Movie {
   rating: number | null;
   director: string | null;
   franchise: string | null;
+  franchiseSlug?: string | null; // página da franquia (o backend antigo não manda)
   genres: string[];
   slug: string | null; // "superman-2025"
   posterPath: string | null;

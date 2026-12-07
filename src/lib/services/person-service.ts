@@ -23,3 +23,8 @@ export function getUserAchievements(username: string): Promise<Achievement[]> {
 export function setAchievementHidden(id: number, hidden: boolean): Promise<Achievement> {
   return apiFetch<Achievement>(`/users/me/achievements/${id}`, { method: "PUT", body: JSON.stringify({ hidden }) });
 }
+
+/** tira todas as relíquias (conquistas de franquia) do perfil, ou mostra de novo */
+export function setRelicsHidden(hidden: boolean): Promise<{ hidden: boolean }> {
+  return apiFetch<{ hidden: boolean }>("/users/me/achievements/relics", { method: "PUT", body: JSON.stringify({ hidden }) });
+}

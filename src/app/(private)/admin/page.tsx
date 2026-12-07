@@ -51,7 +51,7 @@ import { searchUsers } from "@/lib/services/user-service";
 import type { AdminDay, AdminStats } from "@/lib/types/admin";
 import type { MovieList, MovieListRequest } from "@/lib/types/list";
 import type { Badge, UserSummary } from "@/lib/types/user";
-import { isSuperfan, type PersonSummary } from "@/types/person";
+import { achievementLabel, type PersonSummary } from "@/types/person";
 import { timeAgo } from "@/utils/format";
 
 const TABS = [
@@ -641,7 +641,7 @@ function Achievements() {
                     {user.name}
                   </span>
                   <span className="block truncate text-xs text-brand-slate">
-                    {isSuperfan(achievement.type) ? "Maior fã" : "Filmografia completa"} de{" "}
+                    {achievementLabel(achievement.type)} de{" "}
                     {achievement.person.username ? `@${achievement.person.username}` : achievement.person.name}
                   </span>
                 </Link>
@@ -901,7 +901,7 @@ function SuperfanEditor({ user, onClose, onChange }: { user: UserSummary; onClos
                       {subjectIsUser ? `@${achievement.person.username}` : achievement.person.name}
                     </p>
                     <p className="text-xs text-brand-slate">
-                      {isSuperfan(achievement.type) ? "Maior fã" : "Filmografia completa"}
+                      {achievementLabel(achievement.type)}
                       {achievement.films > 0 ? ` · ${achievement.films} filmes` : ""}
                       {achievement.hidden ? " · fora do perfil" : ""}
                     </p>

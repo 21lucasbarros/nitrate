@@ -33,6 +33,8 @@ export interface UserProfile extends UserSummary {
   emailVerified?: boolean; // só no próprio perfil
   // fundo escolhido para o topo do perfil; null = a cena do primeiro favorito (opcional: APIs antigas não mandam)
   cover?: ProfileCover | null;
+  // só para a dona (no próprio perfil): tirou todas as relíquias do perfil (opcional: APIs antigas não mandam)
+  relicsHidden?: boolean | null;
 }
 
 // Espelha UserProfileDTO.Cover: uma cena de filme do TMDB
