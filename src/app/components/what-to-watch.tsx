@@ -9,6 +9,7 @@ import type { Series } from "@/types/series";
 import { filmHref } from "@/utils/movie-link";
 import { seriesHref } from "@/utils/series-link";
 import { posterUrl } from "@/utils/poster";
+import { todayIso } from "@/utils/format";
 import { Modal } from "./ui/modal";
 
 // a roleta: REEL_SIZE pôsteres passando, e o sorteado para em REEL_SIZE - REEL_TAIL
@@ -48,11 +49,14 @@ function buildReel(pool: Pick[]): Reel {
   return { id: Date.now(), movies, pick };
 }
 
-/** o que já estreou (em produção não dá para dar o play); se não sobrar nada, tudo */
-function candidates(items: Pick[]): Pick[] {
-  const year = new Date().getFullYear();
-  const released = items.filter((m) => m.year === null || m.year <= year);
-  return released.length > 0 ? released : items;
+/**
+ * Só o que já estreou: em produção não dá para dar o play. A palavra do backend (`released`) vem primeiro;
+ * sem ela, a data de estreia e, por fim, o ano. Sem ano nenhum, é anúncio sem estreia marcada e fica de fora.
+ */
+function hasPremiered(item: { released?: boolean; releaseDate?: string | null; year: number | null }): boolean {
+  if (item.released === false) return false;
+  if (item.releaseDate) return item.releaseDate <= todayIso();
+  return item.year !== null && item.year <= new Date().getFullYear();
 }
 
 function moviePick(movie: Movie): Pick {
@@ -91,7 +95,9 @@ export function WhatToWatchButton({ movies, series, variant = "link", className 
 }) {
   const [reel, setReel] = useState<Reel | null>(null);
   const words = series ? WORDS.series : WORDS.movies;
-  const pool = candidates(series ? series.map(seriesPick) : (movies ?? []).map(moviePick));
+  const pool = series
+    ? series.filter((s) => hasPremiered({ released: s.released, year: s.firstAirYear })).map(seriesPick)
+    : (movies ?? []).filter((m) => hasPremiered({ ...m, year: m.releaseYear })).map(moviePick);
 
   if (pool.length === 0) return null;
 
