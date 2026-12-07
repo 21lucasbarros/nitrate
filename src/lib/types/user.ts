@@ -1,4 +1,5 @@
 import type { Movie } from "@/types/movie";
+import type { Achievement } from "@/types/person";
 import type { Series } from "@/types/series";
 
 // Espelha UserSummaryDTO e UserProfileDTO do backend
@@ -114,6 +115,8 @@ export type AppNotification =
       actor: null;
     })
   | (NotificationBase & { type: "FOLLOW"; movie: null; series: null; seasonNumber: null; actor: UserSummary })
+  // a conquista que a pessoa acabou de ganhar (filmografia completa, maior fã ou relíquia)
+  | (NotificationBase & { type: "ACHIEVEMENT"; movie: null; series: null; seasonNumber: null; actor: null; achievement: Achievement })
   | CollabNotification;
 
 // um membro por tipo (assim o `type` estreita a união), com o filme ou, nos registros de série, a série

@@ -2,7 +2,8 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { BellIcon, FilmReelIcon, TelevisionIcon, UsersIcon } from "@phosphor-icons/react";
+import { BellIcon, FilmReelIcon, TelevisionIcon, TrophyIcon, UsersIcon } from "@phosphor-icons/react";
+import { useAuth } from "@/lib/auth-context";
 import { useFetch } from "@/lib/hooks/use-fetch";
 import {
   getMyNotifications,
@@ -13,9 +14,13 @@ import type { AppNotification } from "@/lib/types/user";
 import { filmHref } from "@/utils/movie-link";
 import { seriesHref } from "@/utils/series-link";
 import { seasonLabel } from "@/types/series";
+import { achievementLabel, isRelic, isSuperfan } from "@/types/person";
 import { timeAgo } from "@/utils/format";
+import { achievementRelic } from "@/utils/relics";
 import { Avatar } from "./ui/avatar";
+import { PersonPhoto } from "./ui/person-photo";
 import { Poster } from "./ui/poster";
+import { RelicEmblem } from "./ui/relic-emblem";
 import { SideDrawer } from "./ui/side-drawer";
 
 // o radar roda uma vez por dia e seguidores novos não são urgentes: a cada poucos minutos basta
@@ -23,7 +28,7 @@ const POLL_MS = 5 * 60 * 1000;
 
 const fetchNotifications = () => getMyNotifications();
 
-/** Sino do header: estreias da watchlist e episódios novos (Radar de Estreias), seguidores novos e convites de review em conjunto, numa gaveta à direita. */
+/** Sino do header: estreias da watchlist e episódios novos (Radar de Estreias), seguidores novos, convites de review em conjunto e conquistas ganhas, numa gaveta à direita. */
 export function NotificationBell() {
   const [open, setOpen] = useState(false);
   const [unread, setUnread] = useState(0);
@@ -78,7 +83,7 @@ export function NotificationBell() {
         title={
           <>
             <p className="font-semibold">Notificações</p>
-            <p className="mt-0.5 text-xs text-brand-slate">Estreias da sua watchlist, novos seguidores e reviews em conjunto.</p>
+            <p className="mt-0.5 text-xs text-brand-slate">Estreias da sua watchlist, novos seguidores, reviews em conjunto e conquistas.</p>
           </>
         }
       >
@@ -106,6 +111,8 @@ export function NotificationBell() {
 }
 
 function NotificationItem({ notification: n, onSelect }: { notification: AppNotification; onSelect: () => void }) {
+  if (n.type === "ACHIEVEMENT") return <AchievementItem notification={n} onSelect={onSelect} />;
+
   if (n.type === "FOLLOW") {
     return (
       <NotificationRow href={`/u/${n.actor.username}`} read={n.read} onSelect={onSelect}>
@@ -211,6 +218,49 @@ function NotificationItem({ notification: n, onSelect }: { notification: AppNoti
             {n.detail}
           </p>
         )}
+        <p className="mt-1 text-[11px] text-brand-slate/60">{timeAgo(n.createdAt)}</p>
+      </div>
+    </NotificationRow>
+  );
+}
+
+/** conquista nova: o emblema da relíquia (ou a foto da pessoa) e o caminho até a aba Conquistas do perfil */
+function AchievementItem({ notification: n, onSelect }: {
+  notification: Extract<AppNotification, { type: "ACHIEVEMENT" }>;
+  onSelect: () => void;
+}) {
+  const { user } = useAuth();
+  const a = n.achievement;
+  const href = user ? `/u/${user.username}?tab=conquistas` : "/";
+  const relic = isRelic(a.type) ? achievementRelic(a) : null;
+  const subject = a.person;
+
+  return (
+    <NotificationRow href={href} read={n.read} onSelect={onSelect}>
+      <div className="w-10 shrink-0 flex justify-center">
+        {relic ? (
+          <RelicEmblem relic={relic} size="sm" secret={a.type === "RELIQUIA_SECRETA"} />
+        ) : subject.username ? (
+          <Avatar name={subject.name} username={subject.username} avatar={subject.avatar ?? null} size="md" />
+        ) : (
+          <PersonPhoto name={subject.name} profilePath={subject.profilePath} sizes="40px" className="w-10" />
+        )}
+      </div>
+      <div className="min-w-0 flex-1">
+        <p className="text-sm leading-snug">
+          {relic ? (
+            <>Você ganhou a {a.type === "RELIQUIA_SECRETA" ? "relíquia secreta" : "relíquia"} <span className="font-medium">{relic.name}</span>.</>
+          ) : isSuperfan(a.type) ? (
+            <>Você agora é maior fã de <span className="font-medium">{subject.name}</span>.</>
+          ) : (
+            <>Você viu todos os filmes de <span className="font-medium">{subject.name}</span>.</>
+          )}
+        </p>
+        <p className="mt-0.5 flex items-center gap-1.5 text-xs text-brand-slate">
+          <TrophyIcon size={12} />
+          {/* nas relíquias, a franquia (na de era, o ator) */}
+          {relic ? `${achievementLabel(a.type)} · ${subject.name}` : achievementLabel(a.type)}
+        </p>
         <p className="mt-1 text-[11px] text-brand-slate/60">{timeAgo(n.createdAt)}</p>
       </div>
     </NotificationRow>

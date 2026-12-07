@@ -10,7 +10,6 @@ import Header from "@/app/components/header";
 import { MovieGrid, type MovieGridItem } from "@/app/components/movie-grid";
 import { PersonPhoto } from "@/app/components/ui/person-photo";
 import { Poster } from "@/app/components/ui/poster";
-import { RELIC_TONES, RelicEmblem } from "@/app/components/ui/relic-emblem";
 import { SectionHeading } from "@/app/components/ui/section-heading";
 import { formatScore } from "@/app/components/ui/rating-meter";
 import { ApiError } from "@/lib/api-client";
@@ -23,13 +22,12 @@ import { movieHref } from "@/utils/movie-link";
 import { seriesHref } from "@/utils/series-link";
 import { backdropUrl } from "@/utils/poster";
 import { personHref } from "@/utils/person-link";
-import { eraRelic, franchiseRelic, secretRelic } from "@/utils/relics";
 
 export default function FranchisePage() {
   const params = useParams<{ slug: string }>();
   const ref = /^[a-z0-9-]{1,120}$/.test(params.slug) ? params.slug : null;
   const franchise = useFetch(ref, getFranchise);
-  const { status, user } = useAuth();
+  const { status } = useAuth();
   // quanto da franquia eu já vi: só com sessão
   const progress = useFetch(status === "authenticated" && franchise.data ? franchise.data.slug : null, getFranchiseProgress);
 
@@ -52,7 +50,6 @@ export default function FranchisePage() {
           franchise={franchise.data}
           progress={progress.data ?? null}
           signedOut={status === "anonymous"}
-          username={user?.username ?? null}
         />
       )}
     </div>
@@ -61,11 +58,10 @@ export default function FranchisePage() {
 
 const isUpcoming = (film: FranchiseFilm, today: string) => !film.releaseDate || film.releaseDate > today;
 
-function FranchiseView({ franchise, progress, signedOut, username }: {
+function FranchiseView({ franchise, progress, signedOut }: {
   franchise: Franchise;
   progress: FranchiseProgress | null;
   signedOut: boolean;
-  username: string | null;
 }) {
   const today = todayIso();
   const { films } = franchise;
@@ -131,7 +127,7 @@ function FranchiseView({ franchise, progress, signedOut, username }: {
 
           <div className="w-full md:w-80 shrink-0">
             {progress && progress.total > 0 ? (
-              <ProgressPanel franchise={franchise} progress={progress} seen={seen} next={next} today={today} username={username} />
+              <ProgressPanel franchise={franchise} progress={progress} seen={seen} next={next} today={today} />
             ) : signedOut ? (
               <p className="text-sm text-brand-slate">
                 <Link href={`/sign-in?redirect=${encodeURIComponent(`/franquia/${franchise.slug}`)}`} className="font-semibold text-foreground hover:text-brand-orange">
@@ -185,20 +181,15 @@ function FranchiseView({ franchise, progress, signedOut, username }: {
 }
 
 /** uma fatia por filme: verde se você viu, cinza se falta, tracejada se ainda não estreou */
-function ProgressPanel({ franchise, progress, seen, next, today, username }: {
+function ProgressPanel({ franchise, progress, seen, next, today }: {
   franchise: Franchise;
   progress: FranchiseProgress;
   seen: Set<number>;
   next: FranchiseFilm | undefined;
   today: string;
-  username: string | null;
 }) {
-  const { watched, total, achievement, secretAchievement } = progress;
+  const { watched, total } = progress;
   const complete = watched >= total;
-  const relic = franchiseRelic(franchise);
-  const tone = RELIC_TONES[relic.tone];
-  // a secreta só aparece depois de conquistada
-  const secret = secretAchievement ? secretRelic(franchise.tmdbCollectionId) : null;
 
   return (
     <div>
@@ -216,45 +207,11 @@ function ProgressPanel({ franchise, progress, seen, next, today, username }: {
         ))}
       </div>
 
-      {achievement ? (
-        <Link
-          href={username ? `/u/${username}?tab=conquistas` : "#"}
-          className={`group mt-4 flex items-center gap-3 rounded-lg bg-linear-to-br via-surface to-surface px-3.5 py-3 ring-1 transition-colors hover:ring-foreground/25 ${tone.glow} ${tone.ring}`}
-        >
-          <RelicEmblem relic={relic} size="sm" />
-          <span className="min-w-0">
-            <span className={`block text-[10px] font-bold uppercase tracking-[0.18em] ${tone.text}`}>Relíquia conquistada</span>
-            <span className="block mt-0.5 font-serif font-semibold leading-tight truncate">{relic.name}</span>
-          </span>
-        </Link>
-      ) : !complete && next ? (
-        <div className="mt-4 flex items-center gap-3 px-0.5" title={relic.description}>
-          <RelicEmblem relic={relic} size="sm" locked />
-          <span className="min-w-0 text-sm">
-            <span className="block text-[10px] font-bold uppercase tracking-[0.18em] text-brand-slate">Veja todos para ganhar</span>
-            <span className="block mt-0.5 font-serif font-semibold leading-tight text-foreground/70 truncate">{relic.name}</span>
-          </span>
-        </div>
-      ) : null}
-
-      {secret && secretAchievement && (
-        <Link
-          href={username ? `/u/${username}?tab=conquistas` : "#"}
-          className="mt-2 flex items-center gap-3 rounded-lg border border-dashed border-foreground/20 px-3.5 py-2.5 transition-colors hover:border-foreground/40"
-          title={secret.criterion}
-        >
-          <RelicEmblem relic={secret} size="sm" secret />
-          <span className="min-w-0">
-            <span className={`block text-[10px] font-bold uppercase tracking-[0.18em] ${RELIC_TONES[secret.tone].text}`}>Relíquia secreta</span>
-            <span className="block mt-0.5 font-serif font-semibold leading-tight truncate">{secret.name}</span>
-          </span>
-        </Link>
-      )}
-
-      {!achievement && next && (
+      {/* as relíquias ficam só na aba Conquistas do perfil (e chegam como notificação) */}
+      {next && (
         <Link
           href={movieHref(next)}
-          className="group mt-3 flex items-center gap-3 rounded-lg bg-surface ring-1 ring-foreground/[0.06] p-2 pr-3.5 hover:ring-foreground/15 transition-colors"
+          className="group mt-4 flex items-center gap-3 rounded-lg bg-surface ring-1 ring-foreground/[0.06] p-2 pr-3.5 hover:ring-foreground/15 transition-colors"
         >
           <div className="w-9 shrink-0">
             <Poster title={next.title} posterPath={next.posterPath} size="w185" sizes="36px" />
@@ -306,7 +263,6 @@ function EraSections({ franchise, eras, seen, today, progress, filmItem }: {
           return (
             <EraSection
               key={era.actorTmdbId ?? "sem-ator"}
-              franchise={franchise}
               era={era}
               films={films}
               seen={seen}
@@ -321,8 +277,7 @@ function EraSections({ franchise, eras, seen, today, progress, filmItem }: {
   );
 }
 
-function EraSection({ franchise, era, films, seen, today, progress, filmItem }: {
-  franchise: Franchise;
+function EraSection({ era, films, seen, today, progress, filmItem }: {
   era: FranchiseEra;
   films: FranchiseFilm[];
   seen: Set<number>;
@@ -334,10 +289,6 @@ function EraSection({ franchise, era, films, seen, today, progress, filmItem }: 
   const counted = films.filter((f) => !f.unofficial && !isUpcoming(f, today));
   const watched = counted.filter((f) => seen.has(f.tmdbId)).length;
   const years = films.map((f) => f.releaseYear).filter((y): y is number => y !== null);
-  const achievement = progress?.eraAchievements?.find((a) => a.person.tmdbId === era.actorTmdbId);
-  const relic = era.actorName
-    ? eraRelic({ franchiseTmdbId: franchise.tmdbCollectionId, actorName: era.actorName, character: era.character })
-    : null;
 
   return (
     <section>
@@ -375,32 +326,18 @@ function EraSection({ franchise, era, films, seen, today, progress, filmItem }: 
           </div>
         </div>
 
-        {relic && counted.length > 0 && progress && (
-          achievement ? (
-            <div className={`flex items-center gap-3 rounded-lg bg-linear-to-br via-surface to-surface px-3.5 py-2.5 ring-1 sm:max-w-xs ${RELIC_TONES[relic.tone].glow} ${RELIC_TONES[relic.tone].ring}`} title={relic.description}>
-              <RelicEmblem relic={relic} size="sm" />
-              <span className="min-w-0">
-                <span className={`block text-[10px] font-bold uppercase tracking-[0.18em] ${RELIC_TONES[relic.tone].text}`}>Era completa</span>
-                <span className="block mt-0.5 font-serif font-semibold leading-tight truncate">{relic.name}</span>
-              </span>
+        {era.actorName && counted.length > 0 && progress && (
+          <div className="sm:w-60">
+            <div className="flex items-baseline justify-between text-[13px]">
+              <span className="text-foreground/80">{watched === counted.length ? `Você viu todos os ${watched}` : `Você viu ${watched} de ${counted.length}`}</span>
+              <span className="text-brand-slate tabular-nums">{Math.floor((watched / counted.length) * 100)}%</span>
             </div>
-          ) : (
-            <div className="sm:w-60">
-              <div className="flex items-baseline justify-between text-[13px]">
-                <span className="text-foreground/80">Você viu {watched} de {counted.length}</span>
-                <span className="text-brand-slate tabular-nums">{Math.floor((watched / counted.length) * 100)}%</span>
-              </div>
-              <div className="mt-2 flex gap-1">
-                {counted.map((film) => (
-                  <span key={film.tmdbId} title={film.title} className={`h-1.5 flex-1 rounded-full ${seen.has(film.tmdbId) ? "bg-brand-emerald" : "bg-foreground/15"}`} />
-                ))}
-              </div>
-              <p className="mt-2 flex items-center gap-2 text-xs text-brand-slate" title={relic.description}>
-                <RelicEmblem relic={relic} size="xs" locked />
-                <span className="truncate">{relic.name}</span>
-              </p>
+            <div className="mt-2 flex gap-1">
+              {counted.map((film) => (
+                <span key={film.tmdbId} title={film.title} className={`h-1.5 flex-1 rounded-full ${seen.has(film.tmdbId) ? "bg-brand-emerald" : "bg-foreground/15"}`} />
+              ))}
             </div>
-          )
+          </div>
         )}
       </div>
 
