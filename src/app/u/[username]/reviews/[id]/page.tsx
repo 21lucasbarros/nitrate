@@ -46,6 +46,7 @@ import { getUserReviews } from "@/lib/services/user-service";
 import type { MovieReview } from "@/lib/types/review";
 import { joinNames, shortDate, timeAgo } from "@/utils/format";
 import { filmHref } from "@/utils/movie-link";
+import { personHref } from "@/utils/person-link";
 import { backdropUrl } from "@/utils/poster";
 import { toRating } from "@/utils/rating";
 
@@ -121,7 +122,7 @@ function ReviewView({ review, onChange, onDeleted }: {
   // os convites pendentes só aparecem para quem convidou
   const pendingWith = isOwn ? (review.together?.partners ?? []).filter((p) => p.status === "PENDING").map((p) => p.user) : [];
   const backdrop = backdropUrl(credits.data?.backdropPath);
-  const director = credits.data?.directors[0]?.name ?? movie.director;
+  const directors = credits.data?.directors ?? [];
   const firstName = user.name.split(" ")[0];
   const others = (moreFrom.data?.items ?? []).filter((r) => r.id !== review.id).slice(0, MORE_FROM);
 
@@ -150,10 +151,20 @@ function ReviewView({ review, onChange, onDeleted }: {
               />
             </Link>
             <div className="flex flex-col gap-3 text-sm min-w-0 self-end md:self-auto">
-              {director && (
+              {(directors.length > 0 || movie.director) && (
                 <p className="text-brand-slate">
                   <span className="block text-[11px] uppercase tracking-[0.14em] text-brand-slate/60">Direção</span>
-                  <span className="text-foreground/85">{director}</span>
+                  {/* com os créditos do TMDB cada nome leva à filmografia; antes deles, só o nome */}
+                  <span className="text-foreground/85">
+                    {directors.length > 0
+                      ? directors.map((d, i) => (
+                          <span key={d.tmdbId}>
+                            {i > 0 && ", "}
+                            <Link href={personHref(d)} className="hover:text-brand-orange transition-colors">{d.name}</Link>
+                          </span>
+                        ))
+                      : movie.director}
+                  </span>
                 </p>
               )}
               {movie.genres.length > 0 && (

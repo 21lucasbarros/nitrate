@@ -50,6 +50,7 @@ import {
 } from "@/lib/services/series-service";
 import { seasonLabel, seriesYears, type SeriesReview } from "@/types/series";
 import { joinNames, shortDate, timeAgo } from "@/utils/format";
+import { personHref } from "@/utils/person-link";
 import { backdropUrl } from "@/utils/poster";
 import { toRating } from "@/utils/rating";
 import { seriesHref, seriesReviewHref } from "@/utils/series-link";
@@ -137,6 +138,7 @@ function ReviewView({ review, onSaved, onDeleted }: {
   const years = seriesYears({ ...series, status: details.data?.status ?? series.status });
   const others = (moreFrom.data ?? []).filter((r) => r.id !== review.id).slice(0, MORE_FROM);
   const seasons = (details.data?.seasons ?? []).filter((s) => (s.episodeCount ?? 0) > 0);
+  const creators = details.data?.creators ?? [];
 
   return (
     <article>
@@ -164,10 +166,20 @@ function ReviewView({ review, onSaved, onDeleted }: {
               />
             </Link>
             <div className="flex flex-col gap-3 text-sm min-w-0 self-end md:self-auto">
-              {series.creators && (
+              {(creators.length > 0 || series.creators) && (
                 <p className="text-brand-slate">
                   <span className="block text-[11px] uppercase tracking-[0.14em] text-brand-slate/60">Criação</span>
-                  <span className="text-foreground/85">{series.creators}</span>
+                  {/* com os detalhes do TMDB cada nome leva à filmografia; antes deles, só os nomes */}
+                  <span className="text-foreground/85">
+                    {creators.length > 0
+                      ? creators.map((c, i) => (
+                          <span key={c.tmdbId}>
+                            {i > 0 && ", "}
+                            <Link href={personHref(c)} className="hover:text-brand-orange transition-colors">{c.name}</Link>
+                          </span>
+                        ))
+                      : series.creators}
+                  </span>
                 </p>
               )}
               {series.genres.length > 0 && (
