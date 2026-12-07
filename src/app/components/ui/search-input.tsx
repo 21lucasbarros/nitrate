@@ -30,6 +30,7 @@ export function SearchInput({
   onClear,
   clearLabel = "Limpar busca",
   className = "",
+  inputProps,
 }: {
   value: string;
   onChange: (value: string) => void;
@@ -43,6 +44,8 @@ export function SearchInput({
   onClear?: () => void; // o padrão é esvaziar o campo
   clearLabel?: string;
   className?: string;
+  // atributos a mais do <input> (ex.: os de combobox da busca do header)
+  inputProps?: Omit<React.InputHTMLAttributes<HTMLInputElement>, "value" | "onChange" | "onKeyDown" | "className">;
 }) {
   const s = SIZES[size];
   const clear = onClear ?? (() => onChange(""));
@@ -56,6 +59,7 @@ export function SearchInput({
         <MagnifyingGlassIcon size={s.icon} className={`${iconClass} text-brand-slate`} />
       )}
       <input
+        {...inputProps}
         type="search"
         autoFocus={autoFocus}
         value={value}

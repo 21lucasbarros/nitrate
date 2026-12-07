@@ -6,6 +6,7 @@ export interface PersonSummary {
   profilePath: string | null;
   department: string | null; // "Acting" | "Directing" | ...
   knownFor: string[];
+  popularity?: number; // a do TMDB (o backend antigo não manda)
 }
 
 export interface PersonCredit {
