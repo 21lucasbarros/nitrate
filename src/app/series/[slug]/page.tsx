@@ -19,7 +19,7 @@ import {
 } from "@phosphor-icons/react";
 
 import Header from "@/app/components/header";
-import { NitrateRating, WhereToWatch } from "@/app/components/movie-community";
+import { FactsAndWhereToWatch, NitrateRating, type Fact } from "@/app/components/movie-community";
 import { ShareSeriesStoryModal } from "@/app/components/review-story-share";
 import { SeriesReviewForm } from "@/app/components/series-review-form";
 import { TogetherWith, acceptedPartners } from "@/app/components/together-with";
@@ -29,6 +29,7 @@ import { PersonPhoto } from "@/app/components/ui/person-photo";
 import { Poster } from "@/app/components/ui/poster";
 import { ReviewText } from "@/app/components/ui/review-text";
 import { SectionHeading } from "@/app/components/ui/section-heading";
+import { formatScore } from "@/app/components/ui/rating-meter";
 import { SlowHint } from "@/app/components/ui/slow-hint";
 import { StarRating } from "@/app/components/ui/star-rating";
 import { ApiError } from "@/lib/api-client";
@@ -274,12 +275,11 @@ function SeriesView({ series }: { series: Series }) {
               onLog={logSeason}
             />
             <CastList cast={details.data?.cast} />
-            {details.data && <FactSheet series={series} details={details.data} />}
-
-            <section className="mt-12">
-              <SectionHeading title="Onde assistir" />
-              {providers.data ? <WhereToWatch providers={providers.data} subject="esta série" /> : <p className="text-sm text-brand-slate">Carregando…</p>}
-            </section>
+            <FactsAndWhereToWatch
+              facts={details.data ? seriesFacts(series, details.data) : []}
+              providers={providers.data}
+              subject="esta série"
+            />
 
             <section className="mt-16">
               <SectionHeading title="Reviews" count={reviews.data?.length} />
@@ -579,8 +579,9 @@ function CastList({ cast: castOrNull }: { cast: SeriesPerson[] | undefined }) {
   );
 }
 
-function FactSheet({ series, details }: { series: Series; details: SeriesDetails }) {
-  const facts: { label: string; value: React.ReactNode }[] = [];
+/** Ficha técnica: os dados da série, cada um com o seu rótulo. */
+function seriesFacts(series: Series, details: SeriesDetails): Fact[] {
+  const facts: Fact[] = [];
 
   if (details.creators.length > 0) {
     facts.push({
@@ -612,25 +613,10 @@ function FactSheet({ series, details }: { series: Series; details: SeriesDetails
   if (series.rating) {
     facts.push({
       label: "Nota TMDB",
-      value: <><span className="tabular-nums">{series.rating.toFixed(1)}</span><span className="text-brand-slate"> /10</span></>,
+      value: <><span className="tabular-nums">{formatScore(Math.round(series.rating * 10) / 10)}</span><span className="text-brand-slate/60">/10</span></>,
     });
   }
-
-  if (facts.length === 0) return null;
-
-  return (
-    <section className="mt-12">
-      <SectionHeading title="Ficha técnica" />
-      <dl className="grid grid-cols-2 sm:grid-cols-3 gap-x-6 gap-y-5">
-        {facts.map((fact) => (
-          <div key={fact.label} className="border-l-2 border-brand-orange/50 pl-3">
-            <dt className="text-[11px] uppercase tracking-[0.14em] text-brand-slate">{fact.label}</dt>
-            <dd className="mt-1.5 text-sm text-foreground/90">{fact.value}</dd>
-          </div>
-        ))}
-      </dl>
-    </section>
-  );
+  return facts;
 }
 
 function SeriesReviewItem({ review }: { review: SeriesReview }) {

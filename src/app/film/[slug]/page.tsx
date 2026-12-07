@@ -32,7 +32,7 @@ import { StarRating } from "@/app/components/ui/star-rating";
 import { formatScore } from "@/app/components/ui/rating-meter";
 import { ReviewForm } from "@/app/components/review-form";
 import { Modal } from "@/app/components/ui/modal";
-import { NitrateRating, WhereToWatch } from "@/app/components/movie-community";
+import { FactsAndWhereToWatch, NitrateRating, type Fact } from "@/app/components/movie-community";
 import { ApiError } from "@/lib/api-client";
 import { useAuth } from "@/lib/auth-context";
 import { easterEggFor } from "@/lib/easter-eggs";
@@ -57,6 +57,7 @@ import { runtimeLabel, shortDate, todayIso } from "@/utils/format";
 import { backdropUrl } from "@/utils/poster";
 import { toRating } from "@/utils/rating";
 import type { MovieStats } from "@/lib/services/movie-service";
+import { franchiseHref } from "@/utils/franchise-link";
 import { personHref } from "@/utils/person-link";
 
 const CAST_PREVIEW = 8;
@@ -269,12 +270,7 @@ function FilmView({ film }: { film: Movie }) {
             </div>
 
             <CastList cast={credits.data?.cast} />
-            <FactSheet film={film} directors={directors} runtime={runtime} />
-
-            <section className="mt-12">
-              <SectionHeading title="Onde assistir" />
-              {providers.data ? <WhereToWatch providers={providers.data} /> : <p className="text-sm text-brand-slate">Carregando…</p>}
-            </section>
+            <FactsAndWhereToWatch facts={filmFacts(film, directors, runtime)} providers={providers.data} />
           </section>
 
           {/* painel de ações + nota do Nitrate */}
@@ -649,9 +645,9 @@ function comingSoonLabel(film: Movie): string {
   return film.releaseDate ? `Estreia em ${shortDate(film.releaseDate)}` : "Em breve";
 }
 
-/** Ficha técnica: os dados do filme em blocos, cada um com o rótulo em cima. */
-function FactSheet({ film, directors, runtime }: { film: Movie; directors: CreditPerson[]; runtime: string | null }) {
-  const facts: { label: string; value: React.ReactNode }[] = [];
+/** Ficha técnica: os dados do filme, cada um com o seu rótulo. */
+function filmFacts(film: Movie, directors: CreditPerson[], runtime: string | null): Fact[] {
+  const facts: Fact[] = [];
 
   if (directors.length > 0 || film.director) {
     facts.push({
@@ -671,29 +667,25 @@ function FactSheet({ film, directors, runtime }: { film: Movie; directors: Credi
   }
   if (runtime) facts.push({ label: "Duração", value: runtime });
   if (film.genres.length > 0) facts.push({ label: "Gêneros", value: film.genres.join(", ") });
-  if (film.franchise) facts.push({ label: "Franquia", value: film.franchise });
+  if (film.franchise) {
+    facts.push({
+      label: "Franquia",
+      value: film.franchiseSlug ? (
+        <Link href={franchiseHref({ slug: film.franchiseSlug })} className="hover:text-brand-orange transition-colors">
+          {film.franchise}
+        </Link>
+      ) : (
+        film.franchise
+      ),
+    });
+  }
   if (film.rating) {
     facts.push({
       label: "Nota TMDB",
-      value: <><span className="tabular-nums">{film.rating.toFixed(1)}</span><span className="text-brand-slate"> /10</span></>,
+      value: <><span className="tabular-nums">{formatScore(Math.round(film.rating * 10) / 10)}</span><span className="text-brand-slate/60">/10</span></>,
     });
   }
-
-  if (facts.length === 0) return null;
-
-  return (
-    <section className="mt-12">
-      <SectionHeading title="Ficha técnica" />
-      <dl className="grid grid-cols-2 sm:grid-cols-3 gap-x-6 gap-y-5">
-        {facts.map((fact) => (
-          <div key={fact.label} className="border-l-2 border-brand-orange/50 pl-3">
-            <dt className="text-[11px] uppercase tracking-[0.14em] text-brand-slate">{fact.label}</dt>
-            <dd className="mt-1.5 text-sm text-foreground/90">{fact.value}</dd>
-          </div>
-        ))}
-      </dl>
-    </section>
-  );
+  return facts;
 }
 
 /** Topo da página do filme no celular: cena, título e pôster lado a lado, sinopse, notas e a barra de ações. */
