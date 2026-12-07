@@ -22,6 +22,7 @@ export interface PersonCredit {
   tmdbVotes: number;
   nitrateRating: number | null; // média de 0,5 a 5; null se ninguém deu nota no Nitrate
   nitrateRatings: number;
+  documentary?: boolean; // documentário, show ou coletânea de clipes (o backend antigo não manda)
   episodes?: number | null; // só nas séries: em quantos episódios aparece
 }
 

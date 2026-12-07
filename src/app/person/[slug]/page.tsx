@@ -62,10 +62,12 @@ function PersonView({ person, progress }: { person: PersonDetail; progress: Pers
   const directsFirst =
     person.department === "Directing" || (person.department !== "Acting" && person.directed.length > 0);
   const sections: FilmographySection[] = [
-    { id: "directed", title: "Dirigiu", credits: person.directed },
-    { id: "acted", title: "Atuou em", credits: person.acted },
+    { id: "directed", title: "Dirigiu", credits: person.directed.filter((c) => !c.documentary) },
+    { id: "acted", title: "Atuou em", credits: person.acted.filter((c) => !c.documentary) },
   ];
   if (!directsFirst) sections.reverse();
+  // documentários, shows e clipes numa aba à parte, depois dos filmes; dirigiu e atuou no mesmo conta uma vez
+  sections.push({ id: "documentaries", title: "Documentários e clipes", credits: documentaries(person) });
   // as séries sempre depois dos filmes
   sections.push({ id: "series", title: "Séries", credits: person.series ?? [] });
 
@@ -156,6 +158,15 @@ interface WatchedSets {
 function watchedSets(progress: PersonProgress | null): WatchedSets | null {
   if (!progress?.watchedTmdbIds) return null;
   return { movies: new Set(progress.watchedTmdbIds), series: new Set(progress.watchedSeriesTmdbIds ?? []) };
+}
+
+/** documentários que dirigiu ou em que atuou, sem repetir */
+function documentaries(person: PersonDetail): PersonCredit[] {
+  const unique = new Map<number, PersonCredit>();
+  for (const credit of [...person.directed, ...person.acted]) {
+    if (credit.documentary && !unique.has(credit.tmdbId)) unique.set(credit.tmdbId, credit);
+  }
+  return [...unique.values()];
 }
 
 /** idade hoje a partir de "yyyy-mm-dd" */
@@ -250,7 +261,7 @@ function ProgressRing({ value }: { value: number }) {
 const round1 = (value: number) => Math.round(value * 10) / 10;
 
 interface FilmographySection {
-  id: "directed" | "acted" | "series";
+  id: "directed" | "acted" | "documentaries" | "series";
   title: string;
   credits: PersonCredit[];
 }
@@ -398,7 +409,7 @@ function Filmography({ sections, watched }: { sections: FilmographySection[]; wa
           badge: creditBadge(credit, sort, today),
           watched: seen?.has(credit.tmdbId),
           // na direção a função é sempre "Director"; no elenco, o personagem
-          subtitle: active.id === "directed" ? null : creditSubtitle(credit),
+          subtitle: active.id === "directed" || credit.role === "Director" ? null : creditSubtitle(credit),
         }))}
       />
     </section>
