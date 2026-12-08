@@ -143,6 +143,28 @@ dialog.modal::backdrop {
   }
 }
 
+/* easter egg de Scarface: o dirigível flutua e a luz da cauda pisca */
+@keyframes zeppelin-drift {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-2px);
+  }
+}
+
+@keyframes zeppelin-beacon {
+  0%,
+  45%,
+  100% {
+    opacity: 0.2;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
 /* easter egg de Matrix: a coluna da colher desce a tela inteira */
 @keyframes spoon-fall {
   from {

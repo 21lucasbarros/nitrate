@@ -5,7 +5,7 @@
  * lib/hooks/use-easter-eggs.ts.
  */
 
-export type LogoEgg = "dream-big";
+export type LogoEgg = "dream-big" | "zeppelin";
 
 export interface EasterEgg {
   /** troca a logo do cabeçalho enquanto a página do filme estiver aberta */
@@ -27,6 +27,8 @@ export interface EasterEgg {
 const EGGS: Record<string, EasterEgg> = {
   // Marty Supreme (2025): o "dream big" escrito à mão e a bolinha de tênis de mesa
   "marty-supreme-2025": { logo: "dream-big" },
+  // Scarface (1983): a logo vira o dirigível com "THE WORLD IS YOURS..." na lateral
+  "scarface-1983": { logo: "zeppelin" },
   // Clube da Luta (1999): as duas primeiras regras
   "clube-da-luta-1999": {
     reviewWarnings: [

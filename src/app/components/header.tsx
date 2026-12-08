@@ -7,6 +7,7 @@ import { ListIcon, XIcon } from "@phosphor-icons/react";
 import { useAuth } from "@/lib/auth-context";
 import { useLogoEgg } from "@/lib/hooks/use-easter-eggs";
 import { DreamBigLogo } from "./easter-eggs/dream-big-logo";
+import { ScarfaceZeppelinLogo } from "./easter-eggs/scarface-zeppelin-logo";
 import { HeaderSearch } from "./header-search";
 import { NotificationBell } from "./notification-bell";
 import { UserMenu } from "./user-menu";
@@ -47,6 +48,8 @@ export default function Header({ variant = "auto" }: { variant?: HeaderVariant }
         >
           {logoEgg === "dream-big" ? (
             <DreamBigLogo />
+          ) : logoEgg === "zeppelin" ? (
+            <ScarfaceZeppelinLogo />
           ) : (
             <>
               Nitrate<div className="w-1.5 h-1.5 rounded-full bg-brand-orange mt-1"></div>
