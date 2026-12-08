@@ -57,6 +57,8 @@ const nextConfig: NextConfig = {
   // sem o X-Powered-By: Next.js (não conta a quem procura falhas qual framework roda aqui)
   poweredByHeader: false,
   images: {
+    // 75 nas miniaturas; 85 nas cenas de fundo, que ocupam a tela inteira
+    qualities: [75, 85],
     remotePatterns: [
       {
         protocol: "https",

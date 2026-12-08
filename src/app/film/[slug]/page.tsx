@@ -142,7 +142,7 @@ function FilmView({ film }: { film: Movie }) {
 
   const otherReviews = (reviews.data ?? []).filter((review) => review.id !== myReview?.id);
   const directors = credits.data?.directors ?? [];
-  const backdrop = backdropUrl(credits.data?.backdropPath);
+  const backdrop = backdropUrl(credits.data?.backdropPath, "original");
   const runtime = credits.data?.runtime ? runtimeLabel(credits.data.runtime) : null;
 
   const poster = (
@@ -224,6 +224,7 @@ function FilmView({ film }: { film: Movie }) {
             fill
             priority
             sizes="100vw"
+            quality={85}
             className="object-cover object-[center_25%]"
           />
         )}
@@ -699,7 +700,7 @@ function MobileFilmHeader({ film, backdrop, directors, tagline, runtime, poster,
     <div className="md:hidden">
       {/* a cena ocupa o topo, por baixo do cabeçalho translúcido */}
       <div className={`relative ${backdrop ? "h-[56vh] min-h-[320px] max-h-[520px]" : "h-48"}`}>
-        {backdrop && <Image src={backdrop} alt="" fill priority sizes="100vw" className="object-cover object-[center_30%]" />}
+        {backdrop && <Image src={backdrop} alt="" fill priority sizes="100vw" quality={85} className="object-cover object-[center_30%]" />}
         <div className="absolute inset-0 bg-linear-to-t from-background via-background/20 to-background/40" />
         {onOpenSheet && (
           <button

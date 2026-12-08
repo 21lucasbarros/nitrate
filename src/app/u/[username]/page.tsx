@@ -322,9 +322,9 @@ function Profile() {
   // de qual filme é a cena: a escolhida (qualquer filme do TMDB) ou a do primeiro favorito
   const favorite = user.favorites[0];
   const cover = user.cover
-    ? { src: backdropUrl(user.cover.path), title: user.cover.title, year: user.cover.year, href: `/movies/tmdb/${user.cover.tmdbId}` }
+    ? { src: backdropUrl(user.cover.path, "original"), title: user.cover.title, year: user.cover.year, href: `/movies/tmdb/${user.cover.tmdbId}` }
     : favorite && coverCredits.data?.backdropPath
-      ? { src: backdropUrl(coverCredits.data.backdropPath), title: favorite.title, year: favorite.releaseYear, href: filmHref(favorite) }
+      ? { src: backdropUrl(coverCredits.data.backdropPath, "original"), title: favorite.title, year: favorite.releaseYear, href: filmHref(favorite) }
       : null;
   const hasCover = !!user.cover || !!favorite;
 
@@ -884,7 +884,7 @@ const GRAIN =
 function ProfileCover({ src, position }: { src: string | null; position: string }) {
   return (
     <div aria-hidden="true" className="pointer-events-none absolute -z-10 inset-x-0 top-0 h-[340px] sm:h-[440px] overflow-hidden">
-      {src && <Image src={src} alt="" fill priority sizes="100vw" className="object-cover opacity-65" style={{ objectPosition: position }} />}
+      {src && <Image src={src} alt="" fill priority sizes="100vw" quality={85} className="object-cover opacity-65" style={{ objectPosition: position }} />}
       {/* sem filme favorito: só a luz do projetor */}
       <div className="absolute inset-0 bg-[radial-gradient(ellipse_70%_60%_at_50%_0%,rgb(255_122_51/0.10),transparent)]" />
       <div className="absolute inset-0 bg-linear-to-t from-background via-background/45 to-background/10" />

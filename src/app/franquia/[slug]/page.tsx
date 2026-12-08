@@ -77,7 +77,7 @@ function FranchiseView({ franchise, progress, signedOut }: {
 
   const years = films.map((f) => f.releaseYear).filter((y): y is number => y !== null);
   const span = years.length === 0 ? null : years[0] === years.at(-1) ? `${years[0]}` : `${years[0]}–${years.at(-1)}`;
-  const backdrop = backdropUrl(franchise.backdropPath);
+  const backdrop = backdropUrl(franchise.backdropPath, "original");
   const actors = eras.filter((e) => e.actorName).length;
 
   const filmItem = (film: FranchiseFilm) => ({
@@ -107,7 +107,7 @@ function FranchiseView({ franchise, progress, signedOut }: {
   return (
     <>
       <div className="relative h-[340px] lg:h-[420px] -mb-[220px] lg:-mb-[260px]">
-        {backdrop && <Image src={backdrop} alt="" fill priority sizes="100vw" className="object-cover object-[center_30%] opacity-30" />}
+        {backdrop && <Image src={backdrop} alt="" fill priority sizes="100vw" quality={85} className="object-cover object-[center_30%] opacity-30" />}
         <div className="absolute inset-0 bg-linear-to-t from-background via-background/70 to-background/20" />
       </div>
 
