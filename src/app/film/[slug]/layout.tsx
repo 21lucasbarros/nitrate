@@ -1,17 +1,13 @@
 import type { Metadata } from "next";
 import { OPEN_GRAPH_BASE, SITE_URL } from "@/lib/brand";
-import { describe, fetchForMetadata } from "@/lib/seo";
+import { describe } from "@/lib/seo";
 import type { Movie } from "@/types/movie";
 import { filmHref } from "@/utils/movie-link";
 import { posterUrl } from "@/utils/poster";
 import { JsonLd } from "@/app/components/json-ld";
+import { getFilm } from "./data";
 
 type Props = { params: Promise<{ slug: string }> };
-
-// a página é client component; o título, a prévia do link e os dados para o Google vêm daqui
-function getFilm(slug: string) {
-  return fetchForMetadata<Movie>(`/movies/slug/${encodeURIComponent(slug)}`);
-}
 
 function filmTitle(movie: Movie): string {
   return movie.releaseYear ? `${movie.title} (${movie.releaseYear})` : movie.title;

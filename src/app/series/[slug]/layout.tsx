@@ -1,17 +1,13 @@
 import type { Metadata } from "next";
 import { OPEN_GRAPH_BASE, SITE_URL } from "@/lib/brand";
-import { describe, fetchForMetadata } from "@/lib/seo";
+import { describe } from "@/lib/seo";
 import { seriesYears, type Series } from "@/types/series";
 import { seriesHref } from "@/utils/series-link";
 import { posterUrl } from "@/utils/poster";
 import { JsonLd } from "@/app/components/json-ld";
+import { getSeries } from "./data";
 
 type Props = { params: Promise<{ slug: string }> };
-
-// a página é client component; o título, a prévia do link e os dados para o Google vêm daqui
-function getSeries(slug: string) {
-  return fetchForMetadata<Series>(`/series/slug/${encodeURIComponent(slug)}`);
-}
 
 function seriesTitle(series: Series): string {
   const years = seriesYears(series);

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 interface FetchState<A, T> {
   arg: A;
@@ -10,13 +10,22 @@ interface FetchState<A, T> {
 /**
  * Busca `fetcher(arg)` e refaz a busca quando `arg` muda. Passe `null` para não buscar.
  * `fetcher` deve ser uma função estável (ex.: as dos services), não uma arrow criada no render.
+ * `initial`: os dados de `arg` já buscados no servidor; saem no HTML e a primeira busca é pulada.
  */
-export function useFetch<A, T>(arg: A | null, fetcher: (arg: A) => Promise<T>) {
+export function useFetch<A, T>(arg: A | null, fetcher: (arg: A) => Promise<T>, initial?: T | null) {
   const [version, setVersion] = useState(0);
-  const [state, setState] = useState<FetchState<A, T> | null>(null);
+  const [state, setState] = useState<FetchState<A, T> | null>(() =>
+    arg !== null && initial != null ? { arg, version: 0, data: initial } : null,
+  );
+  const hasInitial = useRef(arg !== null && initial != null);
 
   useEffect(() => {
     if (arg === null) return;
+    // a primeira busca já veio do servidor
+    if (hasInitial.current) {
+      hasInitial.current = false;
+      return;
+    }
     let cancelled = false;
     fetcher(arg)
       .then((data) => {

@@ -1,14 +1,17 @@
 import type { Metadata } from "next";
 import { OPEN_GRAPH_BASE } from "@/lib/brand";
-import { describe, fetchForMetadata } from "@/lib/seo";
+import { notFound } from "next/navigation";
+import { describe, fetchPublicOrNotFound } from "@/lib/seo";
 import type { Franchise } from "@/types/franchise";
 import { franchiseHref } from "@/utils/franchise-link";
 import { backdropUrl } from "@/utils/poster";
 
 type Props = { params: Promise<{ slug: string }> };
 
+// franquia inexistente dá 404 (não 200 com "não encontrada", que o Google conta como soft 404)
 function getFranchise(slug: string) {
-  return /^[a-z0-9-]{1,120}$/.test(slug) ? fetchForMetadata<Franchise>(`/franchises/${slug}`) : Promise.resolve(null);
+  if (!/^[a-z0-9-]{1,120}$/.test(slug)) notFound();
+  return fetchPublicOrNotFound<Franchise>(`/franchises/${slug}`);
 }
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
@@ -38,6 +41,8 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   };
 }
 
-export default function FranchiseLayout({ children }: { children: React.ReactNode }) {
+export default async function FranchiseLayout({ children, params }: Props & { children: React.ReactNode }) {
+  // espera a franquia antes de começar a resposta, para o 404 sair como status (com o envio já começado, fica 200)
+  await getFranchise((await params).slug);
   return children;
 }

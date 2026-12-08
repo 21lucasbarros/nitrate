@@ -1,18 +1,14 @@
 import type { Metadata } from "next";
 import { permanentRedirect } from "next/navigation";
 import { OPEN_GRAPH_BASE, SITE_URL } from "@/lib/brand";
-import { describe, fetchForMetadata } from "@/lib/seo";
-import type { PersonDetail } from "@/types/person";
+import { describe } from "@/lib/seo";
 import { profileUrl } from "@/utils/poster";
 import { personHref } from "@/utils/person-link";
 import { JsonLd } from "@/app/components/json-ld";
+import { getPerson } from "./data";
 
 // slug ("ben-stiller") ou, nos links antigos, o id do TMDB
 type Props = { params: Promise<{ slug: string }> };
-
-function getPerson(ref: string) {
-  return /^[a-z0-9-]{1,100}$/i.test(ref) ? fetchForMetadata<PersonDetail>(`/people/${ref}`) : Promise.resolve(null);
-}
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { slug } = await params;

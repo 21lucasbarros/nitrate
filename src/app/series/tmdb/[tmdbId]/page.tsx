@@ -1,60 +1,24 @@
-"use client";
-
-import { useEffect } from "react";
-import Link from "next/link";
-import { useParams, useRouter } from "next/navigation";
-import { CircleNotchIcon } from "@phosphor-icons/react";
-import Header from "@/app/components/header";
-import { ApiError } from "@/lib/api-client";
-import { useFetch } from "@/lib/hooks/use-fetch";
-import { getSeriesByTmdbId } from "@/lib/services/series-service";
+import type { Metadata } from "next";
+import { notFound, permanentRedirect } from "next/navigation";
+import { fetchPublicOrNotFound } from "@/lib/seo";
+import type { Series } from "@/types/series";
 import { seriesHref } from "@/utils/series-link";
+import TmdbSeriesRedirect from "./bridge";
+
+type Props = { params: Promise<{ tmdbId: string }> };
+
+// só aparece quando o redirect no servidor falha (API fora do ar): uma tela de carregamento, fora da busca
+export const metadata: Metadata = { robots: { index: false } };
 
 /**
- * Ponte para séries que vieram do TMDB: o backend importa a série (na primeira vez) e daqui
- * seguimos para a página normal dela, /series/{slug}.
+ * Série do TMDB: o backend importa (na primeira vez) e o servidor já responde 308 para /series/{slug},
+ * em vez de uma tela de carregamento que redireciona pelo navegador (que o Google conta como soft 404).
+ * Com a API fora do ar ou lenta, a ponte no navegador tenta de novo.
  */
-export default function TmdbSeriesRedirect() {
-  const params = useParams<{ tmdbId: string }>();
-  const router = useRouter();
-  const tmdbId = Number(params.tmdbId);
-  const validId = Number.isInteger(tmdbId) && tmdbId > 0 ? tmdbId : null;
-
-  const series = useFetch(validId, getSeriesByTmdbId);
-
-  useEffect(() => {
-    // replace: o "voltar" do navegador não deve cair de novo nesta página intermediária
-    if (series.data?.slug) router.replace(seriesHref(series.data));
-  }, [series.data, router]);
-
-  const notFound =
-    validId === null || (series.error instanceof ApiError && series.error.status === 404);
-
-  return (
-    <div className="min-h-screen bg-background text-foreground font-sans">
-      <Header />
-      <main className="pt-28 sm:pt-32 pb-24 px-6 md:px-12 xl:px-24 max-w-[1400px] mx-auto">
-        <div className="py-32 flex flex-col items-center gap-4 text-center text-brand-slate/60">
-          {notFound ? (
-            <>
-              <h1 className="text-3xl font-medium tracking-tight text-foreground">Série não encontrada.</h1>
-              <Link href="/series" className="text-brand-blue hover:underline">Voltar para as séries</Link>
-            </>
-          ) : series.error ? (
-            <>
-              <p>Não foi possível trazer esta série agora.</p>
-              <button onClick={series.reload} className="font-medium text-brand-blue hover:underline">
-                Tentar de novo
-              </button>
-            </>
-          ) : (
-            <>
-              <CircleNotchIcon size={32} className="animate-spin text-brand-slate/40" />
-              <p>Trazendo a série para o Nitrate…</p>
-            </>
-          )}
-        </div>
-      </main>
-    </div>
-  );
+export default async function Page({ params }: Props) {
+  const { tmdbId } = await params;
+  if (!/^[1-9]\d{0,9}$/.test(tmdbId)) notFound();
+  const series = await fetchPublicOrNotFound<Series>(`/series/tmdb/${tmdbId}`);
+  if (series?.slug) permanentRedirect(seriesHref(series));
+  return <TmdbSeriesRedirect />;
 }
