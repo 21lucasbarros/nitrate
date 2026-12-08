@@ -27,6 +27,8 @@ export interface UserProfile extends UserSummary {
   followsMe: boolean | null; // este perfil segue quem está vendo ("Segue você"); null como acima
   // selos concedidos pelo admin, na ordem do catálogo (opcional: uma API anterior aos selos não manda)
   badges?: Badge[];
+  // conta verificada: o backend manda true só para a conta oficial do Nitrate (opcional: API antiga não manda)
+  verified?: boolean;
   admin?: boolean | null; // só no próprio perfil (/users/me): pode abrir o painel de admin
   email?: string | null; // só no próprio perfil (/users/me)
   // só no próprio perfil: o e-mail novo de uma troca que ainda espera a confirmação pelo link

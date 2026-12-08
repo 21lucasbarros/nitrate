@@ -25,6 +25,7 @@ import Header from "@/app/components/header";
 import { Avatar } from "@/app/components/ui/avatar";
 import { CoverPicker, coverPosition } from "@/app/components/cover-picker";
 import { ProfileBadges } from "@/app/components/badges";
+import { VerifiedBadge } from "@/app/components/verified-badge";
 import { ProfileAchievements } from "@/app/components/profile-achievements";
 import type { ActivityEntry } from "@/app/components/activity-poster";
 import { DiaryList } from "@/app/components/diary-list";
@@ -46,6 +47,7 @@ import { Pagination } from "@/app/components/ui/pagination";
 import { SortMenu, filterButtonClass } from "@/app/components/ui/dropdown";
 import { ViewingPicker } from "@/app/components/viewing-picker";
 import { ApiError } from "@/lib/api-client";
+import { isOfficialProfile } from "@/lib/official";
 import { useAuth } from "@/lib/auth-context";
 import { useFetch } from "@/lib/hooks/use-fetch";
 import {
@@ -211,6 +213,9 @@ function Profile() {
 
   const user = profile.data;
   const isMe = me?.username === user.username;
+  const official = user.verified === true || isOfficialProfile(user.username);
+  // o VERIFICADO antigo do catálogo nunca aparece como selo: quem marca a conta oficial é o selo ao lado do nome
+  const badges = user.badges?.filter((badge) => badge.type !== "VERIFICADO");
 
   const navigate = (
     id: TabId,
@@ -363,7 +368,9 @@ function Profile() {
             <Avatar name={user.name} username={user.username} avatar={user.avatar} size="xl" />
           </div>
           <div className="min-w-0">
-            <h1 className="text-3xl sm:text-4xl font-semibold tracking-tight break-words">{user.name}</h1>
+            <h1 className="text-3xl sm:text-4xl font-semibold tracking-tight break-words">
+              {user.name}{official && <VerifiedBadge size={22} className="ml-2 align-[-0.15em]" />}
+            </h1>
             <p className="mt-1.5 flex flex-wrap items-center gap-x-1.5 gap-y-1 text-sm text-brand-slate">
               <span>@{user.username}</span>
               {user.followsMe && (
@@ -387,7 +394,7 @@ function Profile() {
                 </span>
               )}
             </p>
-            {user.badges && <ProfileBadges badges={user.badges} name={user.name} />}
+            {badges && <ProfileBadges badges={badges} name={user.name} />}
             {user.bio && <p className="mt-3 max-w-xl text-sm leading-relaxed text-foreground/85 whitespace-pre-line">{user.bio}</p>}
           </div>
         </div>

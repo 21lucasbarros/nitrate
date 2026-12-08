@@ -342,7 +342,8 @@ function Badges() {
             <UserBadgeEditor
               key={selected.username}
               user={selected}
-              catalog={catalog.data}
+              // o VERIFICADO não é mais um selo concedível: a verificação é só da conta oficial
+              catalog={catalog.data.filter((badge) => badge.type !== "VERIFICADO")}
               onClose={() => setSelected(null)}
               onChange={awards.reload}
             />
