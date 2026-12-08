@@ -562,14 +562,6 @@ function FilmHighlights({ film, directors, stats }: { film: Movie; directors: Cr
       </span>,
     );
   }
-  if (stats && stats.watchedCount > 0) {
-    items.push(
-      <span key="watched" className="flex items-center gap-1.5 text-brand-slate">
-        <EyeIcon size={14} />
-        <span className="tabular-nums">{stats.watchedCount}</span> {stats.watchedCount === 1 ? "assistiu" : "assistiram"}
-      </span>,
-    );
-  }
   // 0 é o TMDB sem nenhum voto (filme anunciado)
   if (film.rating) {
     items.push(
