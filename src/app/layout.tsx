@@ -5,6 +5,7 @@ import { AuthProvider } from "@/lib/auth-context";
 import { SITE_DESCRIPTION, SITE_NAME, SITE_URL } from "@/lib/brand";
 import { JsonLd } from "./components/json-ld";
 import { EggQuote } from "./components/easter-eggs/egg-quote";
+import { ServiceWorker } from "./components/service-worker";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -70,6 +71,7 @@ export default function RootLayout({
         <AuthProvider>{children}</AuthProvider>
         {/* falas dos easter eggs de filmes, em qualquer página */}
         <EggQuote />
+        <ServiceWorker />
       </body>
     </html>
   );
