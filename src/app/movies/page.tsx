@@ -8,6 +8,7 @@ import { MovieGrid } from "@/app/components/movie-grid";
 import { useFetch } from "@/lib/hooks/use-fetch";
 import { useDebouncedValue } from "@/lib/hooks/use-debounced-value";
 import { getCatalog, getMovieGenres, getTrendingMovies, searchMovies } from "@/lib/services/movie-service";
+import { getFranchiseCatalog } from "@/lib/services/franchise-service";
 import { Pagination } from "@/app/components/ui/pagination";
 import { cachedFetcher } from "@/lib/cache";
 import { CatalogFilters } from "@/app/components/catalog-filters";
@@ -15,7 +16,9 @@ import { CatalogSearch, searchAllHref } from "@/app/components/catalog-search";
 import { GuidedPickBanner } from "@/app/components/guided-pick";
 import { filtersFromUrl, filtersKey, filtersToUrl, hasFilters, pageFromUrl, pageToUrl, type CatalogFilters as Filters } from "@/lib/catalog-filters";
 import { SectionHeading } from "@/app/components/ui/section-heading";
+import { franchiseYears, type FranchiseCatalogItem } from "@/types/franchise";
 import type { Movie, MovieSearchResult } from "@/types/movie";
+import { franchiseHref } from "@/utils/franchise-link";
 import { movieHref } from "@/utils/movie-link";
 
 const CATALOG_PER_PAGE = 48; // 6 linhas de 8
@@ -28,6 +31,9 @@ const fetchGenres = cachedFetcher(() => getMovieGenres(), 60 * 60 * 1000);
 // o que está em alta na comunidade muda devagar: não precisa buscar de novo a cada visita
 const fetchTrending = cachedFetcher(() => getTrendingMovies(), 5 * 60 * 1000);
 const COMMUNITY_ROW = 6;
+const fetchFranchises = cachedFetcher(() => getFranchiseCatalog(), 30 * 60 * 1000);
+// a faixa mostra estas, se estiverem no catálogo, e o resto fica em /franquias
+const FEATURED_FRANCHISES = ["star-wars", "mcu", "harry-potter", "o-senhor-dos-aneis", "velozes-furiosos", "toy-story"];
 
 const MIN_QUERY = 2;
 const SEARCH_DEBOUNCE_MS = 400;
@@ -62,6 +68,7 @@ function Movies() {
   const catalog = useFetch(isSearching ? null : `${catalogPage}|${filterKey}`, fetchCatalog);
   const genres = useFetch("genres", fetchGenres);
   const trending = useFetch(isSearching || filtering ? null : "trending", fetchTrending);
+  const franchises = useFetch(isSearching || filtering ? null : "franchises", fetchFranchises);
   const setFilters = (next: Filters) => navigate(filtersToUrl(next, new URLSearchParams(params)));
   const searchKey = debouncedQuery.length >= MIN_QUERY ? debouncedQuery : null;
   const search = useFetch(searchKey, searchMovies);
@@ -81,6 +88,7 @@ function Movies() {
             "Mais bem avaliados pela comunidade" virou uma ordem do catálogo */}
         {!filtering && !isSearching && <GuidedPickBanner kind="movies" genres={genres.data} className="mb-14" />}
         {!filtering && !isSearching && <CommunityRow title="Em alta na comunidade" movies={trending.data} />}
+        {!filtering && !isSearching && <FranchisesRow franchises={franchises.data} />}
         <section id="catalogo" className="scroll-mt-24">
           <SectionHeading
             title={isSearching ? `Filmes com “${query.trim()}”` : filtering ? "Filmes com esses filtros" : "Todo o catálogo"}
@@ -146,6 +154,32 @@ function CommunityRow({ title, movies }: { title: string; movies: Movie[] | unde
     <section className="mb-14">
       <SectionHeading title={title} />
       <MovieGrid variant="compact" showTitles items={movies.slice(0, COMMUNITY_ROW).map((movie) => ({ movie }))} />
+    </section>
+  );
+}
+
+/** algumas das franquias do catálogo, com o link para todas */
+function FranchisesRow({ franchises }: { franchises: FranchiseCatalogItem[] | undefined }) {
+  const featured = FEATURED_FRANCHISES.flatMap((slug) => franchises?.find((f) => f.slug === slug) ?? []);
+  if (featured.length === 0) return null;
+  return (
+    <section className="mb-14">
+      <SectionHeading title="Franquias" href="/franquias" linkLabel="Ver todas" />
+      <MovieGrid
+        variant="compact"
+        showTitles
+        items={featured.map((franchise) => ({
+          movie: { id: franchise.slug, title: franchise.name, posterPath: franchise.posterPath },
+          href: franchiseHref(franchise),
+          subtitle: (
+            <span>
+              {[franchise.films === null ? null : `${franchise.films} filmes`, franchiseYears(franchise.firstYear, franchise.lastYear)]
+                .filter(Boolean)
+                .join(" · ")}
+            </span>
+          ),
+        }))}
+      />
     </section>
   );
 }

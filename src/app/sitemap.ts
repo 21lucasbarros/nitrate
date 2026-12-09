@@ -1,12 +1,15 @@
 import type { MetadataRoute } from "next";
 import { SITE_URL } from "@/lib/brand";
 import { getOfficialLists, getPopularLists, getUserLists } from "@/lib/services/list-service";
+import { getFranchiseCatalog } from "@/lib/services/franchise-service";
 import { getCatalog } from "@/lib/services/movie-service";
 import { getRecentReviews } from "@/lib/services/review-service";
 import { getRecentSeriesReviews, getSeriesCatalog } from "@/lib/services/series-service";
 import { getFollowers, getFollowing } from "@/lib/services/user-service";
 import type { MovieList } from "@/lib/types/list";
 import type { Page } from "@/lib/types/page";
+import type { FranchiseCatalogItem } from "@/types/franchise";
+import { franchiseHref } from "@/utils/franchise-link";
 import { filmHref } from "@/utils/movie-link";
 import { seriesHref } from "@/utils/series-link";
 
@@ -66,15 +69,17 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     { url: SITE_URL, changeFrequency: "daily", priority: 1 },
     { url: `${SITE_URL}/movies`, changeFrequency: "daily", priority: 0.8 },
     { url: `${SITE_URL}/series`, changeFrequency: "daily", priority: 0.7 },
+    { url: `${SITE_URL}/franquias`, changeFrequency: "weekly", priority: 0.7 },
     { url: `${SITE_URL}/termos`, changeFrequency: "yearly", priority: 0.2 },
     { url: `${SITE_URL}/privacidade`, changeFrequency: "yearly", priority: 0.2 },
   ];
 
   // sem a API (ex.: fora do ar), o sitemap sai só com as páginas fixas
-  const [movies, series, lists] = await Promise.all([
+  const [movies, series, lists, franchises] = await Promise.all([
     allPages((page) => getCatalog(page, PAGE_SIZE)),
     allPages((page) => getSeriesCatalog(page, PAGE_SIZE)),
     publicLists().catch((): MovieList[] => []),
+    getFranchiseCatalog().catch((): FranchiseCatalogItem[] => []),
   ]);
 
   const films: MetadataRoute.Sitemap = movies
@@ -92,5 +97,11 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     priority: 0.6,
   }));
 
-  return [...pages, ...films, ...shows, ...listPages];
+  const franchisePages: MetadataRoute.Sitemap = franchises.map((franchise) => ({
+    url: `${SITE_URL}${franchiseHref(franchise)}`,
+    changeFrequency: "weekly",
+    priority: 0.6,
+  }));
+
+  return [...pages, ...films, ...shows, ...listPages, ...franchisePages];
 }

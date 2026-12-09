@@ -80,7 +80,7 @@ const GOING_THE_DISTANCE: Omit<Relic, "image"> = {
 };
 
 // pelo id da coleção no TMDB (não pelo endereço, que sai do nome e pode mudar). O MCU e o DCU não
-// têm coleção no TMDB: usam os ids da franquia montada no backend (ver FranchiseService.MONTADAS)
+// têm coleção no TMDB: usam os ids sintéticos do catálogo do backend (resources/catalogo/franquias.json)
 const RELICS: Record<number, FranchiseRelics> = {
   9000000001: {
     main: { name: "Eu Sou o Homem de Ferro", description: "A frase que fecha a Saga do Infinito e abre o resto.", icon: RobotIcon, tone: "rose" },

@@ -1,5 +1,10 @@
 import { apiFetch } from "../api-client";
-import type { Franchise, FranchiseProgress } from "@/types/franchise";
+import type { Franchise, FranchiseCatalogItem, FranchiseProgress } from "@/types/franchise";
+
+/** o catálogo: as franquias conhecidas, com a ficha e de que franquia cada uma é parte */
+export function getFranchiseCatalog(): Promise<FranchiseCatalogItem[]> {
+  return apiFetch<FranchiseCatalogItem[]>("/franchises");
+}
 
 /** a franquia ("toy-story") com todos os filmes da saga */
 export function getFranchise(slug: string): Promise<Franchise> {

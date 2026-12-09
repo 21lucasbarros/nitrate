@@ -16,7 +16,20 @@ import { ApiError } from "@/lib/api-client";
 import { useAuth } from "@/lib/auth-context";
 import { useFetch } from "@/lib/hooks/use-fetch";
 import { getFranchise, getFranchiseProgress } from "@/lib/services/franchise-service";
-import type { Franchise, FranchiseEra, FranchiseFilm, FranchiseProgress, FranchiseSeries } from "@/types/franchise";
+import {
+  FRANCHISE_SOURCE_LABEL,
+  FRANCHISE_TYPE_LABEL,
+  franchiseMeta,
+  type Franchise,
+  type FranchiseCatalogCard,
+  type FranchiseEra,
+  type FranchiseFilm,
+  type FranchiseProgress,
+  type FranchiseRelation,
+  type FranchiseRelationType,
+  type FranchiseSeries,
+} from "@/types/franchise";
+import { franchiseHref } from "@/utils/franchise-link";
 import { todayIso } from "@/utils/format";
 import { movieHref } from "@/utils/movie-link";
 import { seriesHref } from "@/utils/series-link";
@@ -70,6 +83,8 @@ function FranchiseView({ franchise, progress, signedOut }: {
   const seen = useMemo(() => new Set(progress?.watchedTmdbIds ?? []), [progress]);
   const seenSeries = useMemo(() => new Set(progress?.watchedSeriesTmdbIds ?? []), [progress]);
   const series = franchise.series ?? [];
+  const catalog = franchise.catalog ?? null;
+  const relations = franchise.relations ?? [];
   const eras = franchise.eras ?? [];
   const chronology = franchise.chronology ?? [];
   const [order, setOrder] = useState<Order>("release");
@@ -143,17 +158,22 @@ function FranchiseView({ franchise, progress, signedOut }: {
       </div>
 
       <main className="relative pb-24 px-6 md:px-12 xl:px-24 max-w-[1400px] mx-auto">
-        <span className="text-xs font-bold tracking-[0.2em] uppercase text-brand-orange">Franquia</span>
+        <span className="text-xs font-bold tracking-[0.2em] uppercase text-brand-orange">
+          {catalog ? FRANCHISE_TYPE_LABEL[catalog.type] : "Franquia"}
+        </span>
         <div className="mt-2 flex flex-col md:flex-row md:items-end md:justify-between gap-8">
           <div className="min-w-0">
             <h1 className="font-serif text-5xl sm:text-6xl font-semibold tracking-tight leading-none text-balance">{franchise.name}</h1>
             <p className="mt-3 text-sm text-brand-slate">
               {films.length} {films.length === 1 ? "filme" : "filmes"}
               {actors > 1 ? <> · {actors} atores no papel</> : span && <> · {span}</>}
+              {catalog?.studio && <> · {catalog.studio}</>}
             </p>
+            <Lineage relations={relations} />
             {franchise.overview && (
               <p className="mt-4 max-w-2xl text-[15px] leading-relaxed text-foreground/70 line-clamp-3">{franchise.overview}</p>
             )}
+            {catalog && <CatalogCard catalog={catalog} name={franchise.name} />}
           </div>
 
           <div className="w-full md:w-80 shrink-0">
@@ -208,8 +228,99 @@ function FranchiseView({ franchise, progress, signedOut }: {
             />
           </section>
         )}
+
+        <RelatedFranchises relations={relations} universe={catalog?.type === "UNIVERSO"} />
       </main>
     </>
+  );
+}
+
+/** a origem da franquia, logo abaixo do título: de que universo ou franquia é parte, de quem é spin-off */
+function Lineage({ relations }: { relations: FranchiseRelation[] }) {
+  const parents = relations.filter((r) => r.type === "PART_OF");
+  const origin = relations.find((r) => r.type === "SPIN_OFF_OF");
+  if (parents.length === 0 && !origin) return null;
+
+  const link = (r: FranchiseRelation) => (
+    <Link key={r.franchise.slug} href={franchiseHref(r.franchise)} className="font-medium text-foreground/85 hover:text-brand-orange transition-colors">
+      {r.franchise.name}
+    </Link>
+  );
+  return (
+    <p className="mt-2 text-sm text-brand-slate">
+      {parents.length > 0 && (
+        <>
+          Parte de{" "}
+          {parents.map((r, i) => (
+            <span key={r.franchise.slug}>{i > 0 && (i === parents.length - 1 ? " e " : ", ")}{link(r)}</span>
+          ))}
+        </>
+      )}
+      {parents.length > 0 && origin && " · "}
+      {origin && <>Derivada de {link(origin)}</>}
+    </p>
+  );
+}
+
+/** a ficha do catálogo: nome original, de onde veio e os gêneros */
+function CatalogCard({ catalog, name }: { catalog: FranchiseCatalogCard; name: string }) {
+  const source = FRANCHISE_SOURCE_LABEL[catalog.source];
+  const chips = [
+    catalog.originalName && catalog.originalName !== name ? catalog.originalName : null,
+    source,
+    ...catalog.genres,
+  ].filter((c): c is string => Boolean(c));
+  if (chips.length === 0) return null;
+  return (
+    <ul className="mt-4 flex flex-wrap gap-1.5">
+      {chips.map((chip, i) => (
+        <li
+          key={chip}
+          className={`h-7 inline-flex items-center rounded-full px-3 text-[12px] ring-1 ${i === 0 && chip === catalog.originalName ? "italic text-foreground/75 ring-foreground/15" : "text-brand-slate ring-foreground/10"}`}
+        >
+          {chip}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+// a ordem das seções e o título de cada uma; CONTAINS muda no universo ("Franquias do universo")
+const RELATION_SECTIONS: { type: FranchiseRelationType; title: string }[] = [
+  { type: "CONTAINS", title: "Sagas da franquia" },
+  { type: "PART_OF", title: "Faz parte de" },
+  { type: "FEATURES", title: "Também aparecem neste universo" },
+  { type: "APPEARS_IN", title: "Também aparece em" },
+  { type: "SPIN_OFF_OF", title: "Derivada de" },
+  { type: "HAS_SPIN_OFF", title: "Spin-offs" },
+  { type: "SAME_UNIVERSE", title: "No mesmo universo" },
+  { type: "CROSSOVER", title: "Crossovers" },
+];
+
+/** as franquias ligadas a esta, uma seção por tipo de relação */
+function RelatedFranchises({ relations, universe }: { relations: FranchiseRelation[]; universe: boolean }) {
+  if (relations.length === 0) return null;
+  return (
+    <div className="mt-16 flex flex-col gap-12">
+      {RELATION_SECTIONS.map(({ type, title }) => {
+        const group = relations.filter((r) => r.type === type);
+        if (group.length === 0) return null;
+        return (
+          <section key={type}>
+            <SectionHeading title={type === "CONTAINS" && universe ? "Franquias do universo" : title} count={group.length} />
+            <MovieGrid
+              showTitles
+              variant="five"
+              items={group.map(({ franchise }) => ({
+                movie: { id: franchise.slug, title: franchise.name, posterPath: franchise.posterPath },
+                href: franchiseHref(franchise),
+                subtitle: <span>{franchiseMeta(franchise, "Franquia")}</span>,
+              }))}
+            />
+          </section>
+        );
+      })}
+    </div>
   );
 }
 

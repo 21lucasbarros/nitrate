@@ -61,7 +61,7 @@ export default function Header({ variant = "auto" }: { variant?: HeaderVariant }
         </Link>
 
         <nav aria-label="Navegação Principal" className="hidden md:flex items-center gap-1">
-          <NavLink href="/movies" active={isActive(pathname, ["/movies", "/film", "/person"])}>Filmes</NavLink>
+          <NavLink href="/movies" active={isActive(pathname, ["/movies", "/film", "/person", "/franquia", "/franquias"])}>Filmes</NavLink>
           <NavLink href="/series" active={isActive(pathname, ["/series"])}>Séries</NavLink>
           {/* a conta oficial só publica listas: sem amigos, watchlist e calendário */}
           {auth.status === "authenticated" && !isOfficialProfile(auth.user.username) && (
