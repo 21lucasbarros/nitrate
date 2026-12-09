@@ -1,11 +1,12 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { Suspense, useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
 import { ListIcon, XIcon } from "@phosphor-icons/react";
 import { useAuth } from "@/lib/auth-context";
 import { useLogoEgg } from "@/lib/hooks/use-easter-eggs";
+import { sameUsername } from "@/utils/username";
 import { DreamBigLogo } from "./easter-eggs/dream-big-logo";
 import { ScarfaceZeppelinLogo } from "./easter-eggs/scarface-zeppelin-logo";
 import { HeaderSearch } from "./header-search";
@@ -17,7 +18,8 @@ const navLink = "px-3 py-2 text-sm font-medium text-brand-slate hover:text-foreg
 export type HeaderVariant = "solid" | "transparent" | "auto";
 
 export default function Header({ variant = "auto" }: { variant?: HeaderVariant }) {
-  const { status } = useAuth();
+  const auth = useAuth();
+  const { status } = auth;
   const pathname = usePathname();
   // easter egg: a página de certos filmes troca a logo
   const logoEgg = useLogoEgg();
@@ -60,8 +62,15 @@ export default function Header({ variant = "auto" }: { variant?: HeaderVariant }
         <nav aria-label="Navegação Principal" className="hidden md:flex items-center gap-1">
           <NavLink href="/movies" active={isActive(pathname, ["/movies", "/film", "/person"])}>Filmes</NavLink>
           <NavLink href="/series" active={isActive(pathname, ["/series"])}>Séries</NavLink>
-          {status === "authenticated" ? (
-            <NavLink href="/amigos" active={isActive(pathname, ["/amigos"])}>Amigos</NavLink>
+          {auth.status === "authenticated" ? (
+            <>
+              <NavLink href="/amigos" active={isActive(pathname, ["/amigos"])}>Amigos</NavLink>
+              {/* useSearchParams precisa de Suspense para o build estático do Next */}
+              <Suspense fallback={<NavLink href={`/u/${auth.user.username}?tab=watchlist`} active={false}>Watchlist</NavLink>}>
+                <WatchlistNavLink username={auth.user.username} />
+              </Suspense>
+              <NavLink href="/calendario" active={isActive(pathname, ["/calendario"])}>Calendário</NavLink>
+            </>
           ) : (
             <NavLink href="/importar" active={isActive(pathname, ["/importar"])}>Importar</NavLink>
           )}
@@ -118,6 +127,16 @@ function NavLink({ href, active, children }: { href: string; active: boolean; ch
       {active && <span aria-hidden="true" className="absolute left-1/2 -translate-x-1/2 -bottom-0.5 w-1 h-1 rounded-full bg-brand-orange" />}
     </Link>
   );
+}
+
+/** a watchlist é a aba do próprio perfil: fica ativa só nela, não no resto do perfil */
+function WatchlistNavLink({ username }: { username: string }) {
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
+  const [, root, profile, ...rest] = pathname.split("/");
+  const active = root === "u" && !rest.length && sameUsername(decodeURIComponent(profile ?? ""), username)
+    && searchParams.get("tab") === "watchlist";
+  return <NavLink href={`/u/${username}?tab=watchlist`} active={active}>Watchlist</NavLink>;
 }
 
 /** menu do celular para quem não entrou: as seções do header, que somem abaixo do md */

@@ -4,6 +4,8 @@ import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
+  BookmarkSimpleIcon,
+  CalendarBlankIcon,
   CaretDownIcon,
   DownloadSimpleIcon,
   FilmReelIcon,
@@ -99,6 +101,12 @@ export function UserMenu() {
             </Link>
             <Link href="/amigos" onClick={close} role="menuitem" className={item}>
               <UsersIcon size={16} className="text-brand-slate" /> Amigos
+            </Link>
+            <Link href={`/u/${user.username}?tab=watchlist`} onClick={close} role="menuitem" className={item}>
+              <BookmarkSimpleIcon size={16} className="text-brand-slate" /> Watchlist
+            </Link>
+            <Link href="/calendario" onClick={close} role="menuitem" className={item}>
+              <CalendarBlankIcon size={16} className="text-brand-slate" /> Calendário
             </Link>
           </div>
 
