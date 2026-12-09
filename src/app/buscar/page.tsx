@@ -374,7 +374,7 @@ function BestResult({ best }: { best: Best }) {
   const title = isSeries ? best.item.name : best.item.title;
   const year = isSeries ? best.item.firstAirYear : best.item.releaseYear;
   const href = isSeries ? seriesHref(best.item) : movieHref(best.item);
-  const { rating, overview, posterPath } = best.item;
+  const { rating, overview, posterPath, alsoKnownAs } = best.item;
 
   return (
     <section className="mb-14">
@@ -404,6 +404,7 @@ function BestResult({ best }: { best: Best }) {
           <Link href={href} className="mt-1.5 font-serif text-2xl sm:text-3xl font-semibold leading-tight hover:text-brand-orange transition-colors line-clamp-2">
             {title}
           </Link>
+          {alsoKnownAs && <p className="mt-1 text-sm text-brand-slate truncate">{alsoKnownAs}</p>}
           {overview && <p className="mt-3 text-sm leading-relaxed text-brand-slate line-clamp-2 sm:line-clamp-3 max-w-3xl">{overview}</p>}
           <Link
             href={href}
@@ -424,6 +425,8 @@ function movieItem(result: MovieSearchResult): MovieGridItem {
   return {
     movie: { id: result.id ?? `tmdb-${result.tmdbId}`, title: result.title, posterPath: result.posterPath, releaseYear: result.releaseYear },
     href: movieHref(result),
+    // achado por outro nome (o original, em outra língua): diz qual
+    subtitle: result.alsoKnownAs,
   };
 }
 
@@ -431,6 +434,7 @@ function seriesItem(s: SeriesSearchResult): MovieGridItem {
   return {
     movie: { id: s.id ?? `tmdb-${s.tmdbId}`, title: s.name, posterPath: s.posterPath, releaseYear: s.firstAirYear },
     href: seriesHref(s),
+    subtitle: s.alsoKnownAs,
   };
 }
 

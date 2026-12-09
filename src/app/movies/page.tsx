@@ -225,6 +225,8 @@ function SearchResults({ query, results, pending, failed }: {
             releaseYear: result.releaseYear,
           },
           href: movieHref(result),
+          // achado por outro nome (o original, em outra língua): diz qual
+          subtitle: result.alsoKnownAs,
         }))}
       />
     </div>

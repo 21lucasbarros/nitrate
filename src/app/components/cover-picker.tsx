@@ -10,6 +10,7 @@ import { searchMovies } from "@/lib/services/movie-service";
 import { getMovieBackdrops, setMyCover } from "@/lib/services/user-service";
 import type { ProfileCover, UserProfile } from "@/lib/types/user";
 import type { MovieSearchResult } from "@/types/movie";
+import { resultDetails } from "@/types/search";
 import { backdropUrl, posterUrl } from "@/utils/poster";
 import { Modal } from "./ui/modal";
 import { SearchInput } from "./ui/search-input";
@@ -136,7 +137,9 @@ function PickerBody({ current, onClose, onSaved }: Omit<CoverPickerProps, "open"
                     </span>
                     <span className="min-w-0">
                       <span className="block text-sm truncate">{movie.title}</span>
-                      {movie.releaseYear && <span className="block text-xs text-brand-slate">{movie.releaseYear}</span>}
+                      {(movie.releaseYear || movie.alsoKnownAs) && (
+                        <span className="block text-xs text-brand-slate truncate">{resultDetails(movie.releaseYear, movie.alsoKnownAs)}</span>
+                      )}
                     </span>
                   </button>
                 </li>

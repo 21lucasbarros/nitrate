@@ -64,6 +64,14 @@ export function relationLabel(relation: SearchRelation): string {
   }
 }
 
+/**
+ * A linha de baixo de um filme ou série nos resultados: o ano e, se a busca achou o título por outro
+ * nome (o original, em outra língua), esse nome: "1994 · Cadena perpetua"
+ */
+export function resultDetails(year: number | null | undefined, alsoKnownAs?: string | null): string {
+  return [year ? String(year) : null, alsoKnownAs].filter(Boolean).join(" · ");
+}
+
 /** "120 filmes · 8 séries" no Nitrate */
 export function genreCounts(genre: GenreSearchResult): string {
   const parts: string[] = [];

@@ -15,6 +15,7 @@ import { useDebouncedValue } from "@/lib/hooks/use-debounced-value";
 import { getMovieByTmdbId, searchMovies } from "@/lib/services/movie-service";
 import { MAX_FAVORITES, setMyFavorites } from "@/lib/services/user-service";
 import type { Movie, MovieSearchResult } from "@/types/movie";
+import { resultDetails } from "@/types/search";
 import { filmHref } from "@/utils/movie-link";
 import { IconButton } from "./ui/icon-button";
 import { Modal } from "./ui/modal";
@@ -192,7 +193,7 @@ function Editor({ initial, onClose, onSaved }: { initial: Movie[]; onClose: () =
                     >
                       <MovieThumb title={result.title} posterPath={result.posterPath} />
                       <span className="flex-1 min-w-0 truncate">
-                        {result.title} {result.releaseYear && <span className="text-brand-slate text-sm">{result.releaseYear}</span>}
+                        {result.title} <span className="text-brand-slate text-sm">{resultDetails(result.releaseYear, result.alsoKnownAs)}</span>
                       </span>
                       {adding === result.tmdbId ? (
                         <CircleNotchIcon size={16} className="animate-spin text-brand-slate" />

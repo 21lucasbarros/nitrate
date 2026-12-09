@@ -17,6 +17,7 @@ import { getSeriesByTmdbId, searchSeries } from "@/lib/services/series-service";
 import { createList, updateList } from "@/lib/services/list-service";
 import { listItemInfo, type ListItem, type MovieList, type MovieListRequest } from "@/lib/types/list";
 import type { Movie } from "@/types/movie";
+import { resultDetails } from "@/types/search";
 import { IconButton } from "./ui/icon-button";
 import { Modal } from "./ui/modal";
 import { SearchInput } from "./ui/search-input";
@@ -40,6 +41,7 @@ interface SearchHit {
   title: string;
   year: number | null;
   posterPath: string | null;
+  alsoKnownAs?: string | null;
 }
 
 // a busca é uma função estável por tipo (o useFetch compara o argumento): "MOVIE|termo" / "SERIES|termo"
@@ -47,9 +49,9 @@ const search = async (key: string): Promise<SearchHit[]> => {
   const [kind, ...rest] = key.split("|");
   const query = rest.join("|");
   if (kind === "SERIES") {
-    return (await searchSeries(query)).map((s) => ({ tmdbId: s.tmdbId, id: s.id, title: s.name, year: s.firstAirYear, posterPath: s.posterPath }));
+    return (await searchSeries(query)).map((s) => ({ tmdbId: s.tmdbId, id: s.id, title: s.name, year: s.firstAirYear, posterPath: s.posterPath, alsoKnownAs: s.alsoKnownAs }));
   }
-  return (await searchMovies(query)).map((m) => ({ tmdbId: m.tmdbId, id: m.id, title: m.title, year: m.releaseYear, posterPath: m.posterPath }));
+  return (await searchMovies(query)).map((m) => ({ tmdbId: m.tmdbId, id: m.id, title: m.title, year: m.releaseYear, posterPath: m.posterPath, alsoKnownAs: m.alsoKnownAs }));
 };
 
 /** Modal para criar uma lista ou editar uma existente (`list`). Salva tudo de uma vez. */
@@ -231,7 +233,7 @@ function Editor({ list, initialMovies, save: saveList, official, onClose, onSave
                 >
                   <MovieThumb title={result.title} posterPath={result.posterPath} />
                   <span className="flex-1 min-w-0 truncate">
-                    {result.title} {result.year && <span className="text-brand-slate text-sm">{result.year}</span>}
+                    {result.title} <span className="text-brand-slate text-sm">{resultDetails(result.year, result.alsoKnownAs)}</span>
                   </span>
                   {adding === result.tmdbId ? (
                     <CircleNotchIcon size={16} className="animate-spin text-brand-slate" />

@@ -45,4 +45,6 @@ export interface MovieSearchResult {
   posterPath: string | null;
   overview: string | null;
   rating: number | null;
+  /** o título pelo qual a busca achou o filme, quando não é o `title` (o original, em outra língua) */
+  alsoKnownAs?: string | null;
 }

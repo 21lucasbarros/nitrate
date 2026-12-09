@@ -30,6 +30,8 @@ export interface SeriesSearchResult {
   posterPath: string | null;
   overview: string | null;
   rating: number | null;
+  /** o nome pelo qual a busca achou a série, quando não é o `name` (o original, em outra língua) */
+  alsoKnownAs?: string | null;
 }
 
 export interface SeriesPerson {

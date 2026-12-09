@@ -12,7 +12,7 @@ import { search } from "@/lib/services/search-service";
 import { searchUsers } from "@/lib/services/user-service";
 import { franchiseMeta } from "@/types/franchise";
 import { departmentLabel } from "@/types/person";
-import { genreCounts, relationLabel, SEARCH_GROUP_LABELS, type SearchGroup, type SearchRelation, type SearchType } from "@/types/search";
+import { genreCounts, relationLabel, resultDetails, SEARCH_GROUP_LABELS, type SearchGroup, type SearchRelation, type SearchType } from "@/types/search";
 import { franchiseHref } from "@/utils/franchise-link";
 import { genreHref } from "@/utils/genre-link";
 import { movieHref } from "@/utils/movie-link";
@@ -314,7 +314,7 @@ function groupSection(group: SearchGroup): Section {
           content: (
             <>
               <ResultPoster posterPath={item.posterPath} icon={<FilmSlateIcon size={14} />} />
-              <ResultText title={item.title} subtitle={item.releaseYear ? String(item.releaseYear) : null} related={related} />
+              <ResultText title={item.title} subtitle={resultDetails(item.releaseYear, item.alsoKnownAs) || null} related={related} />
             </>
           ),
         })),
@@ -328,7 +328,7 @@ function groupSection(group: SearchGroup): Section {
           content: (
             <>
               <ResultPoster posterPath={item.posterPath} icon={<TelevisionIcon size={14} />} />
-              <ResultText title={item.name} subtitle={item.firstAirYear ? `Série · ${item.firstAirYear}` : "Série"} related={related} />
+              <ResultText title={item.name} subtitle={["Série", resultDetails(item.firstAirYear, item.alsoKnownAs)].filter(Boolean).join(" · ")} related={related} />
             </>
           ),
         })),

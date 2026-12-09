@@ -145,6 +145,8 @@ function toGridItems(series: SeriesSearchResult[]) {
   return series.map((s) => ({
     movie: { id: s.id ?? `tmdb-${s.tmdbId}`, title: s.name, posterPath: s.posterPath, releaseYear: s.firstAirYear },
     href: seriesHref(s),
+    // na busca, achada por outro nome (o original, em outra língua): diz qual
+    subtitle: s.alsoKnownAs,
   }));
 }
 
