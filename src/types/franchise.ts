@@ -13,6 +13,14 @@ export interface FranchiseFilm {
   nitrateRating: number | null; // média de 0,5 a 5; null se ninguém deu nota no Nitrate
   nitrateRatings: number;
   unofficial?: boolean; // na coleção, mas fora da série oficial: não conta no progresso nem nas conquistas
+  partOnly?: boolean; // só de uma das partes (Animais Fantásticos em Harry Potter): conta no progresso dela, não no da franquia
+}
+
+// uma série juntada à franquia, com a relíquia própria (Homem de Ferro no MCU, Creed em Rocky)
+export interface FranchisePart {
+  slug: string; // o endereço da franquia que ela era
+  name: string;
+  films: number[]; // tmdbIds, em ordem de lançamento
 }
 
 // uma série da franquia (as coleções do TMDB só têm filmes: o backend acha as séries pelo nome)
@@ -40,6 +48,7 @@ export interface Franchise {
   chronology?: FranchiseChronology[]; // a ordem da história, quando é outra (Alien, Star Wars); vazia nas outras
   catalog?: FranchiseCatalogCard | null; // a ficha, só nas franquias do catálogo
   relations?: FranchiseRelation[]; // as ligadas a esta, já do lado dela; vazia fora do catálogo
+  parts?: FranchisePart[]; // vazia nas sem partes (o backend antigo não manda)
 }
 
 export type FranchiseType = "UNIVERSO" | "FRANQUIA" | "SAGA";
@@ -73,6 +82,7 @@ export interface FranchiseCatalogItem {
   slug: string;
   name: string;
   originalName: string;
+  aliases?: string[]; // outros nomes que a busca aceita ("Thor" → MCU); o backend antigo não manda
   type: FranchiseType;
   source: FranchiseSource;
   category: FranchiseCategory;
@@ -144,6 +154,14 @@ export interface FranchiseProgress {
   eraAchievements?: Achievement[]; // as eras completas
   watchedTmdbIds: number[];
   watchedSeriesTmdbIds?: number[]; // só marcam o pôster
+  parts?: FranchisePartProgress[]; // o progresso de cada parte, que vale a relíquia dela sem completar a franquia
+}
+
+export interface FranchisePartProgress {
+  slug: string; // o de FranchisePart
+  watched: number;
+  total: number;
+  achievement: Achievement | null;
 }
 
 // Espelha FranchiseSummaryDTO: uma franquia na busca (sem a coleção do TMDB, só o nome)

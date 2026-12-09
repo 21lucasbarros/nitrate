@@ -27,11 +27,11 @@ export default function FranchisesPage() {
   const [category, setCategory] = useState<FranchiseCategory | null>(null);
   const [query, setQuery] = useState("");
 
-  // as sagas ficam dentro das franquias delas (a trilogia de Nolan, na página de Batman)
+  // as sagas ficam dentro das franquias delas (a trilogia de Nolan, na página de Batman); "thor" acha o MCU pelo apelido
   const visible = useMemo(() => {
     const q = fold(query.trim());
     return (catalog.data ?? []).filter(
-      (f) => f.type !== "SAGA" && (!q || fold(f.name).includes(q) || fold(f.originalName).includes(q)),
+      (f) => f.type !== "SAGA" && (!q || [f.name, f.originalName, ...(f.aliases ?? [])].some((n) => fold(n).includes(q))),
     );
   }, [catalog.data, query]);
   const sections = FRANCHISE_CATEGORIES.filter((c) => category === null || c.value === category)

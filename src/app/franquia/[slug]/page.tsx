@@ -4,7 +4,7 @@ import { useMemo, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import { ArrowRightIcon, CircleNotchIcon, QuestionIcon, StarIcon } from "@phosphor-icons/react";
+import { ArrowRightIcon, CircleNotchIcon, QuestionIcon, StarIcon, TelevisionSimpleIcon } from "@phosphor-icons/react";
 
 import Header from "@/app/components/header";
 import { MovieGrid, type MovieGridItem } from "@/app/components/movie-grid";
@@ -24,6 +24,7 @@ import {
   type FranchiseCatalogCard,
   type FranchiseEra,
   type FranchiseFilm,
+  type FranchisePart,
   type FranchiseProgress,
   type FranchiseRelation,
   type FranchiseRelationType,
@@ -70,6 +71,8 @@ export default function FranchisePage() {
 }
 
 const isUpcoming = (film: FranchiseFilm, today: string) => !film.releaseDate || film.releaseDate > today;
+// conta no progresso e na relíquia da franquia: da série oficial e não só de uma parte
+const countsInFranchise = (film: FranchiseFilm) => !film.unofficial && !film.partOnly;
 
 type Order = "release" | "story";
 
@@ -87,10 +90,13 @@ function FranchiseView({ franchise, progress, signedOut }: {
   const relations = franchise.relations ?? [];
   const eras = franchise.eras ?? [];
   const chronology = franchise.chronology ?? [];
+  const parts = franchise.parts ?? [];
   const [order, setOrder] = useState<Order>("release");
   const story = order === "story" && chronology.length > 0;
-  // os da série oficial: só eles são numerados e contam no progresso
-  const official = films.filter((f) => !f.unofficial);
+  // os da série oficial: só eles são numerados e contam no progresso (os só de uma parte contam no dela)
+  const official = films.filter(countsInFranchise);
+  // a parte de cada filme que não conta na franquia: o nome dela vai no lugar do número
+  const partOf = new Map(parts.flatMap((p) => p.films.map((id) => [id, p.name] as const)));
   const released = official.filter((f) => !isUpcoming(f, today));
   // na ordem da história, o próximo segue a linha do tempo
   const watchOrder = story
@@ -115,6 +121,8 @@ function FranchiseView({ franchise, progress, signedOut }: {
     ) : null,
     subtitle: film.unofficial ? (
       <span className="text-brand-slate/70">Fora da série oficial</span>
+    ) : film.partOnly ? (
+      <span className="text-brand-slate/80">{partOf.get(film.tmdbId) ?? "Parte da franquia"}</span>
     ) : (
       <span className="inline-flex items-center gap-2">
         <span>Filme {official.indexOf(film) + 1}</span>
@@ -128,19 +136,20 @@ function FranchiseView({ franchise, progress, signedOut }: {
     ),
   });
 
-  const seriesItem = (show: FranchiseSeries, label?: string): MovieGridItem => ({
+  const seriesItem = (show: FranchiseSeries): MovieGridItem => ({
     movie: { id: show.id ?? `tmdb-tv-${show.tmdbId}`, title: show.name, posterPath: show.posterPath, releaseYear: show.firstAirYear },
     href: seriesHref(show),
     watched: seenSeries.has(show.tmdbId),
-    subtitle: (label || show.nitrateRating !== null) && (
-      <span className="inline-flex items-center gap-2">
-        {label && <span>{label}</span>}
-        {show.nitrateRating !== null && (
-          <span className="inline-flex items-center gap-0.5 text-foreground/70" title={`${show.nitrateRatings} ${show.nitrateRatings === 1 ? "nota" : "notas"} no Nitrate`}>
-            <StarIcon size={10} weight="fill" className="text-brand-orange" />
-            {formatScore(Math.round(show.nitrateRating * 10) / 10)}
-          </span>
-        )}
+    // o selo de série de todo pôster (lista, watchlist), para não passar por filme no meio deles
+    badge: (
+      <>
+        <TelevisionSimpleIcon size={11} weight="bold" className="text-brand-orange" /> Série
+      </>
+    ),
+    subtitle: show.nitrateRating !== null && (
+      <span className="inline-flex items-center gap-0.5 text-foreground/70" title={`${show.nitrateRatings} ${show.nitrateRatings === 1 ? "nota" : "notas"} no Nitrate`}>
+        <StarIcon size={10} weight="fill" className="text-brand-orange" />
+        {formatScore(Math.round(show.nitrateRating * 10) / 10)}
       </span>
     ),
   });
@@ -199,6 +208,16 @@ function FranchiseView({ franchise, progress, signedOut }: {
 
         {story ? (
           <StoryOrder franchise={franchise} filmItem={filmItem} seriesItem={seriesItem} />
+        ) : parts.length > 0 ? (
+          <PartSections
+            franchise={franchise}
+            parts={parts}
+            seen={seen}
+            today={today}
+            progress={progress}
+            filmItem={filmItem}
+            spaced={chronology.length > 0}
+          />
         ) : eras.length > 0 ? (
           <EraSections
             franchise={franchise}
@@ -224,7 +243,7 @@ function FranchiseView({ franchise, progress, signedOut }: {
             <MovieGrid
               showTitles
               variant="five"
-              items={[...filmsOutside.map(filmItem), ...seriesOutside.map((show) => seriesItem(show, story ? "Série" : undefined))]}
+              items={[...filmsOutside.map(filmItem), ...seriesOutside.map(seriesItem)]}
             />
           </section>
         )}
@@ -342,7 +361,7 @@ function ProgressPanel({ franchise, progress, seen, next, today }: {
         <span className="text-brand-slate tabular-nums">{Math.floor((watched / total) * 100)}%</span>
       </div>
       <div className="mt-2.5 flex gap-1">
-        {franchise.films.filter((f) => !f.unofficial).map((film) => (
+        {franchise.films.filter(countsInFranchise).map((film) => (
           <span
             key={film.tmdbId}
             title={film.title}
@@ -377,7 +396,7 @@ type FilmItem = (film: FranchiseFilm) => MovieGridItem;
 function StoryOrder({ franchise, filmItem, seriesItem }: {
   franchise: Franchise;
   filmItem: FilmItem;
-  seriesItem: (show: FranchiseSeries, label?: string) => MovieGridItem;
+  seriesItem: (show: FranchiseSeries) => MovieGridItem;
 }) {
   const films = new Map(franchise.films.map((f) => [f.tmdbId, f]));
   const series = new Map((franchise.series ?? []).map((s) => [s.tmdbId, s]));
@@ -387,7 +406,7 @@ function StoryOrder({ franchise, filmItem, seriesItem }: {
       return film ? [filmItem(film)] : [];
     }
     const show = series.get(c.tmdbId);
-    return show ? [seriesItem(show, "Série")] : [];
+    return show ? [seriesItem(show)] : [];
   });
 
   return (
@@ -511,6 +530,103 @@ function EraSection({ era, films, seen, today, progress, filmItem }: {
 
       <MovieGrid showTitles variant="five" items={films.map(filmItem)} />
     </section>
+  );
+}
+
+/**
+ * As partes da franquia (Homem de Ferro no MCU, Animais Fantásticos em Harry Potter): atalhos para
+ * ver todos os filmes, só os da franquia ou só os de uma parte, cada uma com o próprio progresso, que
+ * vale a relíquia dela sem precisar completar a franquia toda.
+ */
+function PartSections({ franchise, parts, seen, today, progress, filmItem, spaced }: {
+  franchise: Franchise;
+  parts: FranchisePart[];
+  seen: Set<number>;
+  today: string;
+  progress: FranchiseProgress | null;
+  filmItem: FilmItem;
+  spaced: boolean;
+}) {
+  const [active, setActive] = useState<string | null>(null);
+  const byId = new Map(franchise.films.map((f) => [f.tmdbId, f]));
+  // num universo toda parte conta nele: "só os da franquia" seria a lista toda de novo
+  const core = franchise.films.filter((f) => !f.partOnly);
+  const hasCore = core.length < franchise.films.length;
+  const part = parts.find((p) => p.slug === active);
+  const shown = active === null ? franchise.films
+    : part ? part.films.map((id) => byId.get(id)).filter((f): f is FranchiseFilm => f !== undefined)
+    : core;
+  const partProgress = part ? progress?.parts?.find((p) => p.slug === part.slug) : undefined;
+
+  return (
+    <>
+      <div className={`${spaced ? "mt-4" : "mt-12"} flex gap-2 overflow-x-auto -mx-6 px-6 md:mx-0 md:px-0 [scrollbar-width:none]`}>
+        <EraChip label="Todos os filmes" active={active === null} onClick={() => setActive(null)} />
+        {hasCore && <EraChip label={franchise.name} active={active === "core"} onClick={() => setActive("core")} />}
+        {parts.map((p) => (
+          <EraChip key={p.slug} label={p.name} active={active === p.slug} onClick={() => setActive(p.slug)} />
+        ))}
+      </div>
+
+      {active === null ? (
+        <div className="mt-8">
+          <MovieGrid showTitles variant="five" items={franchise.films.map(filmItem)} />
+        </div>
+      ) : (
+        <section className="mt-10">
+          <PartHeader
+            label={part ? "Parte da franquia" : FRANCHISE_TYPE_LABEL[franchise.catalog?.type ?? "FRANQUIA"]}
+            name={part?.name ?? franchise.name}
+            films={shown}
+            seen={seen}
+            today={today}
+            watched={part ? partProgress?.watched : progress?.watched}
+            total={part ? partProgress?.total : progress?.total}
+          />
+          <MovieGrid showTitles variant="five" items={shown.map(filmItem)} />
+        </section>
+      )}
+    </>
+  );
+}
+
+function PartHeader({ label, name, films, seen, today, watched, total }: {
+  label: string;
+  name: string;
+  films: FranchiseFilm[];
+  seen: Set<number>;
+  today: string;
+  watched: number | undefined;
+  total: number | undefined;
+}) {
+  const counted = films.filter((f) => !f.unofficial && !isUpcoming(f, today));
+  const years = films.map((f) => f.releaseYear).filter((y): y is number => y !== null);
+
+  return (
+    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-5 pb-5 mb-6 border-b border-foreground/10">
+      <div className="min-w-0">
+        <p className="text-[11px] uppercase tracking-[0.16em] text-brand-slate/70">{label}</p>
+        <h2 className="font-serif text-2xl font-semibold leading-tight">{name}</h2>
+        <p className="mt-0.5 text-sm text-brand-slate">
+          {years.length > 0 && <>{years[0] === years.at(-1) ? years[0] : `${years[0]}–${years.at(-1)}`} · </>}
+          {films.length} {films.length === 1 ? "filme" : "filmes"}
+        </p>
+      </div>
+
+      {watched !== undefined && total !== undefined && total > 0 && (
+        <div className="sm:w-60">
+          <div className="flex items-baseline justify-between text-[13px]">
+            <span className="text-foreground/80">{watched >= total ? `Você viu todos os ${total}` : `Você viu ${watched} de ${total}`}</span>
+            <span className="text-brand-slate tabular-nums">{Math.floor((watched / total) * 100)}%</span>
+          </div>
+          <div className="mt-2 flex gap-1">
+            {counted.map((film) => (
+              <span key={film.tmdbId} title={film.title} className={`h-1.5 flex-1 rounded-full ${seen.has(film.tmdbId) ? "bg-brand-emerald" : "bg-foreground/15"}`} />
+            ))}
+          </div>
+        </div>
+      )}
+    </div>
   );
 }
 
