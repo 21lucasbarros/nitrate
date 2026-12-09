@@ -20,6 +20,7 @@ import {
 
 import Header from "@/app/components/header";
 import { ListComments } from "@/app/components/list-comments";
+import { ReportButton } from "@/app/components/report-dialog";
 import { listHref } from "@/app/components/list-card";
 import { ListEditor } from "@/app/components/list-editor";
 import { MovieGrid } from "@/app/components/movie-grid";
@@ -141,6 +142,7 @@ function ListView({ list, onChange }: { list: MovieList; onChange: (list: MovieL
             <span className="hidden sm:inline">{list.commentsCount === 1 ? "comentário" : "comentários"}</span>
           </a>
           <ShareButton list={list} />
+          {!isMine && <ReportButton subject={{ type: "LIST", id: list.id }} label="Denunciar" className="sm:ml-auto px-2" />}
           {isMine && (
             <span className="flex gap-2 sm:ml-auto">
               <button onClick={() => setEditing(true)} className={pill}>

@@ -216,6 +216,20 @@ export function unfollowUser(username: string): Promise<void> {
   return apiFetch<void>(`/users/${encodeURIComponent(username)}/follow`, { method: "DELETE" });
 }
 
+/** bloquear desfaz o seguir dos dois lados e esconde o conteúdo de um para o outro */
+export function blockUser(username: string): Promise<void> {
+  return apiFetch<void>(`/users/${encodeURIComponent(username)}/block`, { method: "POST" });
+}
+
+export function unblockUser(username: string): Promise<void> {
+  return apiFetch<void>(`/users/${encodeURIComponent(username)}/block`, { method: "DELETE" });
+}
+
+/** perfis que eu bloqueei, do mais recente para o mais antigo */
+export function getBlockedUsers(): Promise<UserSummary[]> {
+  return apiFetch<UserSummary[]>("/users/me/blocks");
+}
+
 export function getFollowers(username: string): Promise<UserSummary[]> {
   return apiFetch<UserSummary[]>(`/users/${encodeURIComponent(username)}/followers`);
 }

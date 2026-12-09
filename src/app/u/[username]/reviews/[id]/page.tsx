@@ -24,6 +24,7 @@ import {
 import Header from "@/app/components/header";
 import { AddToListModal } from "@/app/components/add-to-list";
 import { NitrateRating } from "@/app/components/movie-community";
+import { ReportButton } from "@/app/components/report-dialog";
 import { ReviewComments } from "@/app/components/review-comments";
 import { ReviewLikeButton } from "@/app/components/review-like-button";
 import { ReviewForm } from "@/app/components/review-form";
@@ -271,6 +272,7 @@ function ReviewView({ review, onChange, onDeleted }: {
                 <span className="tabular-nums">{engagement.data?.commentsCount ?? "–"}</span>
                 <span>{engagement.data?.commentsCount === 1 ? "comentário" : "comentários"}</span>
               </a>
+              {!isOwn && <ReportButton subject={{ type: "REVIEW", id: review.id }} label="Denunciar" className="ml-auto" />}
             </div>
 
             <ReviewComments

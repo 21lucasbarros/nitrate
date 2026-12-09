@@ -1,6 +1,7 @@
 import { apiFetch } from "../api-client";
 import type { AchievementAward, AdminStats, BadgeAward } from "../types/admin";
 import type { Achievement } from "@/types/person";
+import type { AdminReport } from "../types/report";
 import type { Badge } from "../types/user";
 
 export function getAdminStats(): Promise<AdminStats> {
@@ -57,4 +58,22 @@ export function awardSuperfanUser(username: string, user: string): Promise<Achie
 
 export function revokeAchievement(id: number): Promise<void> {
   return apiFetch<void>(`/admin/achievements/${id}`, { method: "DELETE" });
+}
+
+/** denúncias abertas, da mais recente para a mais antiga; `all` traz também as resolvidas */
+export function getReports(all = false): Promise<AdminReport[]> {
+  return apiFetch<AdminReport[]>(`/admin/reports${all ? "?all=true" : ""}`);
+}
+
+export function dismissReport(id: number): Promise<void> {
+  return apiFetch<void>(`/admin/reports/${id}/dismiss`, { method: "POST" });
+}
+
+/** apaga o conteúdo denunciado (no perfil: limpa a bio, as redes, a foto e o fundo) */
+export function removeReportedContent(id: number): Promise<void> {
+  return apiFetch<void>(`/admin/reports/${id}/remove`, { method: "POST" });
+}
+
+export function getOpenReportsCount(): Promise<{ count: number }> {
+  return apiFetch<{ count: number }>("/admin/reports/open-count");
 }

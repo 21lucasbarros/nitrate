@@ -33,6 +33,7 @@ import { MovieGrid, type MovieGridItem } from "@/app/components/movie-grid";
 import { EditFavoritesButton, FavoriteFilms, FavoritesEditor } from "@/app/components/favorite-films";
 import { FavoritePeopleCompact, FavoritePeopleEditor } from "@/app/components/favorite-people";
 import { FollowButton } from "@/app/components/follow-button";
+import { BlockedNotice, ProfileActions } from "@/app/components/profile-actions";
 import { ListCard, ListRow, listHref } from "@/app/components/list-card";
 import { ListEditor } from "@/app/components/list-editor";
 import { SimilarUsers } from "@/app/components/similar-users";
@@ -60,6 +61,7 @@ import {
   getUserDiary,
   getUserReviews,
   getUserWatchlist,
+  unblockUser,
   FILM_SORTS,
   type DiaryType,
   type FilmSort,
@@ -157,6 +159,8 @@ function Profile() {
   // aba Watchlist: a confirmação de limpar tudo e o aviso se alguma remoção falhar
   const [clearing, setClearing] = useState<"confirm" | "busy" | null>(null);
   const [clearError, setClearError] = useState(false);
+  // perfil bloqueado: o @ de quem a pessoa escolheu ver mesmo assim
+  const [revealedBlocked, setRevealedBlocked] = useState<string | null>(null);
 
   const rawTab = searchParams.get("tab") ?? "";
   const tabParam = TAB_ALIASES[rawTab] ?? rawTab;
@@ -290,6 +294,23 @@ function Profile() {
       followersCount: user.followersCount + (value ? 1 : -1),
     });
   };
+
+  // bloquear desfaz o seguir dos dois lados: recarrega os números do perfil e os da conta
+  const afterBlockChange = () => {
+    profile.reload();
+    refreshUser();
+  };
+
+  const unblockFromNotice = async () => {
+    try {
+      await unblockUser(user.username);
+      afterBlockChange();
+    } catch {
+      // continua bloqueado; o menu "…" também desbloqueia
+    }
+  };
+
+  const blockedHidden = !!user.blockedByMe && revealedBlocked !== user.username;
 
   // depois de confirmado: a lista de seguidores e o total de quem você segue (usado na home)
   const afterFollowSaved = () => {
@@ -448,7 +469,7 @@ function Profile() {
                 <PencilSimpleIcon size={14} /> Editar perfil
               </Link>
             )}
-            {!isMe && status === "authenticated" && user.followedByMe !== null && (
+            {!isMe && status === "authenticated" && user.followedByMe !== null && !user.blockedByMe && (
               <FollowButton username={user.username} following={user.followedByMe} onChange={setFollowing} onSaved={afterFollowSaved} />
             )}
             {!isMe && status === "anonymous" && (
@@ -458,6 +479,14 @@ function Profile() {
               >
                 Entre para seguir
               </Link>
+            )}
+            {!isMe && status !== "loading" && (
+              <ProfileActions
+                username={user.username}
+                name={user.name}
+                blocked={!!user.blockedByMe}
+                onBlockedChange={afterBlockChange}
+              />
             )}
           </div>
 
@@ -476,7 +505,9 @@ function Profile() {
       </section>
 
 
-      {official ? (
+      {blockedHidden ? (
+        <BlockedNotice username={user.username} onReveal={() => setRevealedBlocked(user.username)} onUnblock={unblockFromNotice} />
+      ) : official ? (
         <section id="official-lists" className="scroll-mt-24">
           <SectionHeading title="Listas" count={lists.data && lists.data.length > 0 ? lists.data.length : undefined} />
           {!lists.data ? (

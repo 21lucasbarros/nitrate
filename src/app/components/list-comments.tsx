@@ -9,6 +9,7 @@ import { addListComment, deleteListComment, getListComments } from "@/lib/servic
 import type { MovieList } from "@/lib/types/list";
 import { timeAgo } from "@/utils/format";
 import { listHref } from "./list-card";
+import { ReportButton } from "./report-dialog";
 import { Avatar } from "./ui/avatar";
 import { SectionHeading } from "./ui/section-heading";
 
@@ -71,6 +72,12 @@ export function ListComments({ list, onCountChange }: { list: MovieList; onCount
                 </p>
                 <p className="mt-1 text-[15px] leading-relaxed text-foreground/85 whitespace-pre-line break-words">{comment.text}</p>
               </div>
+              {me?.username !== comment.user.username && (
+                <ReportButton
+                  subject={{ type: "LIST_COMMENT", id: comment.id }}
+                  className="self-start p-1.5 rounded-full opacity-100 sm:opacity-0 group-hover:opacity-100 focus:opacity-100"
+                />
+              )}
               {(isListOwner || me?.username === comment.user.username) && (
                 <button
                   onClick={() => remove(comment.id)}

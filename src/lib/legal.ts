@@ -11,6 +11,6 @@ export const CONTACT_EMAIL = "contato.vpotech@gmail.com";
 export const MIN_AGE = 13;
 
 /** data da última alteração das páginas; atualize sempre que mudar o texto */
-export const LEGAL_UPDATED_AT = "3 de dezembro de 2026";
+export const LEGAL_UPDATED_AT = "9 de dezembro de 2026";
 
 export const TMDB_NOTICE = "This product uses the TMDB API but is not endorsed or certified by TMDB.";

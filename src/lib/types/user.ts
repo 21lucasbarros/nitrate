@@ -38,6 +38,8 @@ export interface UserProfile extends UserSummary {
   cover?: ProfileCover | null;
   // só para a dona (no próprio perfil): tirou todas as relíquias do perfil (opcional: APIs antigas não mandam)
   relicsHidden?: boolean | null;
+  // quem está vendo bloqueou este perfil; null para visitantes e no próprio perfil (opcional: APIs antigas não mandam)
+  blockedByMe?: boolean | null;
 }
 
 // Espelha UserProfileDTO.Cover: uma cena de filme do TMDB

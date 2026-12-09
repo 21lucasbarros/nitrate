@@ -51,7 +51,7 @@ const HIGHLIGHTS = [
   {
     icon: <FlagIcon size={22} weight="duotone" className="text-brand-crimson" />,
     title: "Viu algo errado?",
-    text: "Denuncie por e-mail. Conteúdo que viola as regras é removido.",
+    text: "Denuncie pela bandeira ou bloqueie o perfil. Conteúdo que viola as regras é removido em até 24 horas.",
   },
 ];
 
@@ -123,13 +123,21 @@ export default function TermsPage() {
 
       <LegalSection {...s.denuncias}>
         <p>
-          Viu algo que viola estes termos ou seus direitos? Envie o link e o motivo para{" "}
-          <EmailLink email={CONTACT_EMAIL} />.
+          O Nitrate tem <Strong>tolerância zero</Strong> com conteúdo abusivo e com quem o publica. Viu algo que viola
+          estes termos ou seus direitos? Use o botão <Strong>Denunciar</Strong> (a bandeira) na review, no registro de
+          série, na lista, no comentário ou no menu “…” do perfil. Também dá para escrever para{" "}
+          <EmailLink email={CONTACT_EMAIL} /> com o link e o motivo. Quem foi denunciado não fica sabendo quem
+          denunciou.
         </p>
         <p>
-          Analisamos as denúncias e podemos remover conteúdo, limitar ou suspender contas que descumpram estes termos,
-          de forma proporcional à gravidade. Também removemos conteúdo quando houver ordem judicial, nos termos do Marco
-          Civil da Internet (Lei 12.965/2014).
+          Revisamos as denúncias em até <Strong>24 horas</Strong> e removemos o conteúdo que descumpre estes termos;
+          também podemos limitar ou suspender as contas de quem o publicou, de forma proporcional à gravidade. Também
+          removemos conteúdo quando houver ordem judicial, nos termos do Marco Civil da Internet (Lei 12.965/2014).
+        </p>
+        <p>
+          Você também pode <Strong>bloquear</Strong> qualquer perfil pelo menu “…”: vocês deixam de se seguir, a pessoa
+          não consegue seguir você, curtir nem comentar o que você publica, e o conteúdo dela deixa de aparecer para
+          você. Os perfis bloqueados ficam em <Strong>Configurações</Strong>, onde dá para desbloquear.
         </p>
       </LegalSection>
 

@@ -98,6 +98,11 @@ export default function PrivacyPage() {
             segue e quem segue você, e as notificações geradas por isso.
           </li>
           <li>
+            <Strong>Bloqueios e denúncias:</Strong> os perfis que você bloqueou e as denúncias que você fez (o motivo, os
+            detalhes que escreveu e uma cópia do conteúdo denunciado). Quem foi bloqueado ou denunciado não vê nada
+            disso; as denúncias só são vistas pela equipe que modera o Nitrate.
+          </li>
+          <li>
             <Strong>Importação do Letterboxd:</Strong> o arquivo .zip é aberto no seu próprio navegador. Ele não é
             enviado para nós: só os filmes, datas, notas, reviews e a watchlist que você escolher importar.
           </li>
@@ -152,6 +157,11 @@ export default function PrivacyPage() {
             você. Base legal: legítimo interesse (art. 7º, IX).
           </li>
           <li>Proteger o serviço contra invasões, força bruta e abuso. Base legal: legítimo interesse (art. 7º, IX).</li>
+          <li>
+            Moderar o conteúdo: revisar as denúncias e remover o que viola os{" "}
+            <InternalLink href="/termos">Termos de Uso</InternalLink>, e aplicar os bloqueios que você fizer. Base
+            legal: execução do contrato (art. 7º, V) e legítimo interesse (art. 7º, IX).
+          </li>
           <li>Cumprir obrigações legais ou ordens judiciais, quando houver (art. 7º, II e VI).</li>
         </LegalList>
         <p>Não vendemos nem alugamos seus dados, e não os usamos para publicidade.</p>

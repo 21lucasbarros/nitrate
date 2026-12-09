@@ -36,17 +36,22 @@ import {
   awardBadge,
   awardSuperfan,
   awardSuperfanUser,
+  dismissReport,
   getAchievementAwards,
   getAdminStats,
   getBadgeAwards,
   getBadgeCatalog,
+  getOpenReportsCount,
+  getReports,
   getUserBadges,
+  removeReportedContent,
   revokeAchievement,
   revokeBadge,
 } from "@/lib/services/admin-service";
 import { getUserAchievements, searchPeople } from "@/lib/services/person-service";
 import { searchUsers } from "@/lib/services/user-service";
 import type { AdminDay, AdminRecentReview, AdminStats, AdminTopTitle } from "@/lib/types/admin";
+import { REPORT_REASONS, type AdminReport, type ReportTarget } from "@/lib/types/report";
 import type { Badge, UserSummary } from "@/lib/types/user";
 import { achievementLabel, type PersonSummary } from "@/types/person";
 import { timeAgo } from "@/utils/format";
@@ -57,6 +62,7 @@ const TABS = [
   { id: "geral", label: "Visão geral" },
   { id: "selos", label: "Selos" },
   { id: "conquistas", label: "Conquistas" },
+  { id: "denuncias", label: "Denúncias" },
 ] as const;
 
 type TabId = (typeof TABS)[number]["id"];
@@ -71,10 +77,14 @@ const fetchStats = () => getAdminStats();
 const fetchCatalog = () => getBadgeCatalog();
 const fetchAwards = () => getBadgeAwards();
 const fetchAchievementAwards = () => getAchievementAwards();
+const fetchOpenReports = () => getOpenReportsCount();
+const fetchReports = (all: boolean) => getReports(all);
 
 export default function AdminPage() {
   const { status, user } = useAuth();
   const [tab, setTab] = useState<TabId>("geral");
+  // o número de denúncias abertas na aba, para o admin ver de qualquer seção que há o que revisar
+  const openReports = useFetch(user?.admin ? "1" : null, fetchOpenReports);
 
   return (
     <div className="min-h-screen bg-background text-foreground font-sans">
@@ -105,11 +115,24 @@ export default function AdminPage() {
                   className={`pb-3 text-sm border-b-2 transition-colors ${tab === t.id ? "border-brand-orange text-foreground" : "border-transparent text-brand-slate hover:text-foreground"}`}
                 >
                   {t.label}
+                  {t.id === "denuncias" && !!openReports.data?.count && (
+                    <span className="ml-1.5 px-1.5 py-0.5 rounded-full bg-brand-crimson/15 text-[11px] font-semibold tabular-nums text-brand-crimson">
+                      {openReports.data.count}
+                    </span>
+                  )}
                 </button>
               ))}
             </div>
             <section role="tabpanel" className="pt-8">
-              {tab === "geral" ? <Overview /> : tab === "selos" ? <Badges /> : <Achievements />}
+              {tab === "geral" ? (
+                <Overview />
+              ) : tab === "selos" ? (
+                <Badges />
+              ) : tab === "conquistas" ? (
+                <Achievements />
+              ) : (
+                <Reports onChange={openReports.reload} />
+              )}
             </section>
           </>
         )}
@@ -1311,6 +1334,147 @@ function SuperfanEditor({ user, onClose, onChange }: { user: UserSummary; onClos
 }
 
 /* ------------------------------------------------------------------ comum */
+
+/* ------------------------------------------------------------------ denúncias */
+
+const REPORT_TARGETS: Record<ReportTarget, string> = {
+  USER: "Perfil",
+  REVIEW: "Review",
+  SERIES_REVIEW: "Registro de série",
+  REVIEW_COMMENT: "Comentário em review",
+  SERIES_REVIEW_COMMENT: "Comentário em registro de série",
+  LIST: "Lista",
+  LIST_COMMENT: "Comentário em lista",
+};
+
+const REPORT_STATUS: Record<AdminReport["status"], string> = {
+  OPEN: "Aberta",
+  DISMISSED: "Dispensada",
+  REMOVED: "Conteúdo removido",
+};
+
+function Reports({ onChange }: { onChange: () => void }) {
+  const [all, setAll] = useState(false);
+  const reports = useFetch(all, fetchReports);
+
+  return (
+    <div>
+      <div className="flex flex-wrap items-baseline justify-between gap-3">
+        <SectionHeading title={all ? "Todas as denúncias" : "Denúncias abertas"} count={reports.data?.length} />
+        <button onClick={() => setAll((a) => !a)} className="text-sm text-brand-slate hover:text-foreground underline underline-offset-4">
+          {all ? "Só as abertas" : "Ver também as resolvidas"}
+        </button>
+      </div>
+      <p className="-mt-2 mb-6 text-sm text-brand-slate">
+        As lojas de apps pedem que o conteúdo que viola os termos saia em até 24 horas. Denúncias do mesmo conteúdo são
+        resolvidas juntas.
+      </p>
+      {!reports.data ? (
+        reports.error ? <ErrorMessage error={reports.error} onRetry={reports.reload} /> : <Loading />
+      ) : reports.data.length === 0 ? (
+        <p className="py-12 text-center text-sm text-brand-slate">{all ? "Nenhuma denúncia ainda." : "Nenhuma denúncia esperando revisão."}</p>
+      ) : (
+        <ul className="flex flex-col gap-4">
+          {reports.data.map((report) => (
+            <ReportCard
+              key={report.id}
+              report={report}
+              onResolved={() => {
+                reports.reload();
+                onChange();
+              }}
+            />
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
+function ReportCard({ report, onResolved }: { report: AdminReport; onResolved: () => void }) {
+  const [confirmRemove, setConfirmRemove] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const reason = REPORT_REASONS.find((r) => r.id === report.reason)?.label ?? report.reason;
+  const removeLabel = report.type === "USER" ? "Limpar perfil" : "Remover conteúdo";
+
+  const resolve = async (action: (id: number) => Promise<void>) => {
+    setBusy(true);
+    setError(null);
+    try {
+      await action(report.id);
+      onResolved();
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "Não foi possível agora.");
+      setBusy(false);
+    }
+  };
+
+  return (
+    <li className="rounded-lg bg-surface ring-1 ring-foreground/5 p-5">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
+        <span className="px-2 py-0.5 rounded bg-surface-strong font-medium text-foreground">{REPORT_TARGETS[report.type]}</span>
+        <span className="font-medium text-brand-crimson">{reason}</span>
+        <span className="text-brand-slate/70">{timeAgo(report.createdAt)}</span>
+        {report.status !== "OPEN" && <span className="ml-auto text-brand-slate">{REPORT_STATUS[report.status]}</span>}
+      </div>
+
+      <p className="mt-3 text-sm text-brand-slate">
+        <Link href={`/u/${report.reporter.username}`} className="text-foreground hover:text-brand-orange">@{report.reporter.username}</Link>
+        {" denunciou "}
+        <Link href={`/u/${report.reportedUser.username}`} className="text-foreground hover:text-brand-orange">@{report.reportedUser.username}</Link>
+      </p>
+
+      {report.snapshot && (
+        <blockquote className="mt-3 pl-3 border-l-2 border-foreground/15 text-sm leading-relaxed text-foreground/85 whitespace-pre-line break-words">
+          {report.snapshot}
+        </blockquote>
+      )}
+      {report.details && (
+        <p className="mt-3 text-sm text-brand-slate">
+          <span className="text-foreground/70">Detalhes:</span> {report.details}
+        </p>
+      )}
+
+      <div className="mt-4 flex flex-wrap items-center gap-2">
+        {report.path && (
+          <Link href={report.path} target="_blank" className="text-sm text-brand-slate hover:text-foreground underline underline-offset-4 mr-auto">
+            Abrir no site
+          </Link>
+        )}
+        {report.status === "OPEN" && (
+          <>
+            <button
+              onClick={() => resolve(dismissReport)}
+              disabled={busy}
+              className="px-3 py-1.5 rounded-md border border-foreground/15 text-xs font-medium hover:bg-surface-strong disabled:opacity-60 transition-colors"
+            >
+              Dispensar
+            </button>
+            {confirmRemove ? (
+              <button
+                onClick={() => resolve(removeReportedContent)}
+                disabled={busy}
+                className="px-3 py-1.5 rounded-md bg-brand-crimson text-background text-xs font-semibold hover:bg-brand-crimson/90 disabled:opacity-60 transition-colors"
+              >
+                {busy ? "Removendo…" : `Confirmar: ${removeLabel.toLowerCase()}`}
+              </button>
+            ) : (
+              <button
+                onClick={() => setConfirmRemove(true)}
+                disabled={busy}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md border border-brand-crimson/40 text-xs font-medium text-brand-crimson hover:bg-brand-crimson/10 disabled:opacity-60 transition-colors"
+              >
+                <TrashIcon size={13} /> {removeLabel}
+              </button>
+            )}
+          </>
+        )}
+      </div>
+      {error && <p role="alert" className="mt-2 text-sm text-brand-crimson">{error}</p>}
+    </li>
+  );
+}
 
 function Loading() {
   return (

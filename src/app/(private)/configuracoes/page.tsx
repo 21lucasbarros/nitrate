@@ -32,6 +32,7 @@ import { Modal } from "@/app/components/ui/modal";
 import { SectionHeading } from "@/app/components/ui/section-heading";
 import { ApiError } from "@/lib/api-client";
 import { useAuth } from "@/lib/auth-context";
+import { useFetch } from "@/lib/hooks/use-fetch";
 import { useUsernameAvailability } from "@/lib/hooks/use-username-availability";
 import { usernameSchema } from "@/lib/schemas/auth-schemas";
 import { adoptSession } from "@/lib/services/auth-service";
@@ -40,8 +41,10 @@ import {
   changeMyPassword,
   deleteMyAccount,
   exportMyData,
+  getBlockedUsers,
   removeMyAvatar,
   removeMyCover,
+  unblockUser,
   updateMyProfile,
   uploadMyAvatar,
 } from "@/lib/services/user-service";
@@ -85,6 +88,7 @@ export default function SettingsPage() {
             <TasteSection />
             <EmailSection current={user.email ?? null} pending={user.pendingEmail ?? null} />
             <PasswordSection />
+            <BlockedSection />
             <DataSection />
             <DeleteAccountSection username={user.username} />
           </>
@@ -696,6 +700,63 @@ function PasswordSection() {
 }
 
 /** LGPD, art. 18: a pessoa pode ter uma cópia de tudo o que guardamos sobre ela */
+// fora do componente: o useFetch precisa de uma função estável
+const fetchBlocked = () => getBlockedUsers();
+
+function BlockedSection() {
+  const blocked = useFetch("me", fetchBlocked);
+  const [busy, setBusy] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  const unblock = async (username: string) => {
+    if (!blocked.data) return;
+    setBusy(username);
+    setError(null);
+    try {
+      await unblockUser(username);
+      blocked.setData(blocked.data.filter((u) => u.username !== username));
+    } catch {
+      setError("Não foi possível desbloquear agora. Tente novamente.");
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  return (
+    <section className="mt-14">
+      <SectionHeading title="Perfis bloqueados" count={blocked.data && blocked.data.length > 0 ? blocked.data.length : undefined} />
+      <p className="text-sm text-brand-slate leading-relaxed">
+        Quem você bloqueia não consegue seguir você, curtir nem comentar o que você publica, e as reviews, listas e comentários
+        dessas pessoas não aparecem para você. Para bloquear alguém, use o menu “…” no perfil da pessoa.
+      </p>
+      {blocked.data && blocked.data.length > 0 && (
+        <ul className="mt-4 flex flex-col divide-y divide-foreground/5">
+          {blocked.data.map((u) => (
+            <li key={u.username} className="flex items-center gap-3 py-3">
+              <Link href={`/u/${u.username}`} className="flex min-w-0 flex-1 items-center gap-3 group">
+                <Avatar name={u.name} username={u.username} avatar={u.avatar} size="sm" />
+                <span className="min-w-0">
+                  <span className="block truncate text-sm font-medium group-hover:text-brand-orange">{u.name}</span>
+                  <span className="block truncate text-xs text-brand-slate">@{u.username}</span>
+                </span>
+              </Link>
+              <button
+                onClick={() => unblock(u.username)}
+                disabled={busy === u.username}
+                className="shrink-0 px-3 py-1.5 rounded-md border border-foreground/15 text-xs font-medium hover:bg-surface disabled:opacity-60 transition-colors"
+              >
+                {busy === u.username ? "Desbloqueando…" : "Desbloquear"}
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+      {blocked.data?.length === 0 && <p className="mt-3 text-sm text-brand-slate/70">Você não bloqueou ninguém.</p>}
+      {error && <p role="alert" className="mt-2 text-sm text-brand-crimson">{error}</p>}
+    </section>
+  );
+}
+
 function DataSection() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);

@@ -22,6 +22,7 @@ import {
 
 import Header from "@/app/components/header";
 import { NitrateRating } from "@/app/components/movie-community";
+import { ReportButton } from "@/app/components/report-dialog";
 import { ReviewComments, type CommentsApi } from "@/app/components/review-comments";
 import { ReviewLikeButton } from "@/app/components/review-like-button";
 import { ShareSeriesStoryModal } from "@/app/components/review-story-share";
@@ -62,6 +63,7 @@ const seriesCommentsApi: CommentsApi = {
   list: getSeriesReviewComments,
   add: addSeriesReviewComment,
   remove: deleteSeriesReviewComment,
+  reportType: "SERIES_REVIEW_COMMENT",
 };
 
 export default function SeriesReviewPage() {
@@ -290,6 +292,7 @@ function ReviewView({ review, onSaved, onDeleted }: {
                 <span className="tabular-nums">{engagement.data?.commentsCount ?? "–"}</span>
                 <span>{engagement.data?.commentsCount === 1 ? "comentário" : "comentários"}</span>
               </a>
+              {!isOwn && <ReportButton subject={{ type: "SERIES_REVIEW", id: review.id }} label="Denunciar" className="ml-auto" />}
             </div>
 
             <ReviewComments
