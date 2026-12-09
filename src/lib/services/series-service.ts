@@ -1,5 +1,5 @@
 import { apiFetch } from "../api-client";
-import type { MovieStats, Posters, WatchProviders } from "./movie-service";
+import type { MovieStats, Posters, RottenTomatoes, WatchProviders } from "./movie-service";
 import type { ReviewComment, ReviewEngagement } from "../types/review";
 import type { MovieBackdrops } from "../types/user";
 import type { Page } from "../types/page";
@@ -83,6 +83,10 @@ export function getSeriesStats(id: number): Promise<MovieStats> {
 
 export function getSeriesWatchProviders(id: number): Promise<WatchProviders> {
   return apiFetch<WatchProviders>(`/series/${id}/watch-providers`);
+}
+
+export function getSeriesRottenTomatoes(id: number): Promise<RottenTomatoes> {
+  return apiFetch<RottenTomatoes>(`/series/${id}/rotten-tomatoes`);
 }
 
 export function getSeriesReviews(id: number): Promise<SeriesReview[]> {

@@ -37,6 +37,7 @@ import { ApiError } from "@/lib/api-client";
 import { useAuth } from "@/lib/auth-context";
 import { easterEggFor } from "@/lib/easter-eggs";
 import { showQuote, useMovieEasterEgg } from "@/lib/hooks/use-easter-eggs";
+import { OutsideRatings, RottenTomatoesScores, hasRottenTomatoes } from "@/app/components/rotten-tomatoes";
 import { MatrixPills } from "@/app/components/easter-eggs/matrix-pills";
 import { MatrixRain } from "@/app/components/easter-eggs/matrix-rain";
 import { TrumanPoster } from "@/app/components/easter-eggs/truman-poster";
@@ -45,6 +46,7 @@ import {
   getMovieBySlug,
   getMovieCredits,
   getMovieStats,
+  getMovieRottenTomatoes,
   getWatchProviders,
   type CreditPerson,
 } from "@/lib/services/movie-service";
@@ -56,7 +58,7 @@ import { canRate, isReleased, rateLockLabel, type Movie } from "@/types/movie";
 import { runtimeLabel, shortDate, todayIso } from "@/utils/format";
 import { backdropUrl } from "@/utils/poster";
 import { toRating } from "@/utils/rating";
-import type { MovieStats } from "@/lib/services/movie-service";
+import type { MovieStats, RottenTomatoes } from "@/lib/services/movie-service";
 import { franchiseHref } from "@/utils/franchise-link";
 import { personHref } from "@/utils/person-link";
 
@@ -104,6 +106,7 @@ function FilmView({ film }: { film: Movie }) {
   const credits = useFetch(film.id, getMovieCredits);
   const stats = useFetch(film.id, getMovieStats);
   const providers = useFetch(film.id, getWatchProviders);
+  const rottenTomatoes = useFetch(film.id, getMovieRottenTomatoes);
   const myState = useFetch(status === "authenticated" ? film.id : null, getMovieState);
   useMovieEasterEgg(film);
   const egg = easterEggFor(film);
@@ -189,6 +192,7 @@ function FilmView({ film }: { film: Movie }) {
         runtime={runtime}
         poster={posterWithEgg}
         stats={stats.data}
+        rottenTomatoes={rottenTomatoes.data}
         myRating={myReview?.rating ?? null}
         onOpenSheet={status === "authenticated" ? () => setSheetOpen(true) : undefined}
       >
@@ -261,7 +265,7 @@ function FilmView({ film }: { film: Movie }) {
             <h1 className="mt-3 font-serif text-4xl lg:text-[56px] font-semibold leading-[1.02] tracking-tight text-balance [text-shadow:0_2px_24px_rgb(0_0_0/0.45)]">
               {film.title}
             </h1>
-            <FilmHighlights film={film} directors={directors} stats={stats.data} />
+            <FilmHighlights film={film} directors={directors} />
 
             {credits.data?.tagline && (
               <p className="mt-7 font-serif text-lg italic text-foreground/60 max-w-2xl">“{credits.data.tagline}”</p>
@@ -272,7 +276,7 @@ function FilmView({ film }: { film: Movie }) {
             </div>
 
             <CastList cast={credits.data?.cast} />
-            <FactsAndWhereToWatch facts={filmFacts(film, directors, runtime)} providers={providers.data} />
+            <FactsAndWhereToWatch facts={filmFacts(film, directors, runtime, rottenTomatoes.data)} providers={providers.data} />
           </section>
 
           {/* painel de ações + nota do Nitrate */}
@@ -290,6 +294,7 @@ function FilmView({ film }: { film: Movie }) {
               </div>
             )}
             {stats.data && <NitrateRating stats={stats.data} />}
+            <OutsideRatings rottenTomatoes={rottenTomatoes.data} tmdbRating={film.rating} />
           </aside>
         </div>
 
@@ -532,54 +537,21 @@ function ActionToggle({ icon: Icon, label, active, activeClass, onClick, disable
   );
 }
 
-/** faixa logo abaixo do título: quem dirigiu e as notas, para ver de cara sem rolar */
-function FilmHighlights({ film, directors, stats }: { film: Movie; directors: CreditPerson[]; stats: MovieStats | undefined }) {
-  const items: React.ReactNode[] = [];
-
-  if (directors.length > 0 || film.director) {
-    items.push(
-      <span key="director">
-        <span className="text-brand-slate">Direção </span>
-        {directors.length > 0
-          ? directors.map((d, i) => (
-              <span key={d.tmdbId}>
-                {i > 0 && ", "}
-                <Link href={personHref(d)} className="font-medium text-foreground hover:text-brand-orange transition-colors">{d.name}</Link>
-              </span>
-            ))
-          : <span className="font-medium text-foreground">{film.director}</span>}
-      </span>,
-    );
-  }
-  if (stats?.averageRating != null) {
-    items.push(
-      <span key="nitrate" className="flex items-center gap-1.5" title={`${stats.ratingsCount} ${stats.ratingsCount === 1 ? "nota" : "notas"} no Nitrate`}>
-        <StarIcon size={14} weight="fill" className="text-brand-orange" />
-        <span className="font-semibold tabular-nums text-foreground">{formatScore(stats.averageRating)}</span>
-        <span className="text-brand-slate">no Nitrate</span>
-      </span>,
-    );
-  }
-  // 0 é o TMDB sem nenhum voto (filme anunciado)
-  if (film.rating) {
-    items.push(
-      <span key="tmdb" className="text-brand-slate">
-        TMDB <span className="font-medium tabular-nums text-foreground/90">{film.rating.toFixed(1)}</span>
-      </span>,
-    );
-  }
-
-  if (items.length === 0) return null;
-
+/** faixa logo abaixo do título: quem dirigiu (as notas ficam na coluna da direita) */
+function FilmHighlights({ film, directors }: { film: Movie; directors: CreditPerson[] }) {
+  if (directors.length === 0 && !film.director) return null;
   return (
-    <div className="mt-5 flex flex-wrap items-center gap-x-5 gap-y-2 text-sm">
-      {items.map((item, i) => (
-        <span key={i} className="flex items-center gap-5">
-          {i > 0 && <span aria-hidden="true" className="h-3.5 w-px bg-foreground/15" />}
-          {item}
-        </span>
-      ))}
-    </div>
+    <p className="mt-5 text-sm">
+      <span className="text-brand-slate">Direção </span>
+      {directors.length > 0
+        ? directors.map((d, i) => (
+            <span key={d.tmdbId}>
+              {i > 0 && ", "}
+              <Link href={personHref(d)} className="font-medium text-foreground hover:text-brand-orange transition-colors">{d.name}</Link>
+            </span>
+          ))
+        : <span className="font-medium text-foreground">{film.director}</span>}
+    </p>
   );
 }
 
@@ -636,7 +608,7 @@ function comingSoonLabel(film: Movie): string {
 }
 
 /** Ficha técnica: os dados do filme, cada um com o seu rótulo. */
-function filmFacts(film: Movie, directors: CreditPerson[], runtime: string | null): Fact[] {
+function filmFacts(film: Movie, directors: CreditPerson[], runtime: string | null, rottenTomatoes: RottenTomatoes | undefined): Fact[] {
   const facts: Fact[] = [];
 
   if (directors.length > 0 || film.director) {
@@ -675,11 +647,14 @@ function filmFacts(film: Movie, directors: CreditPerson[], runtime: string | nul
       value: <><span className="tabular-nums">{formatScore(Math.round(film.rating * 10) / 10)}</span><span className="text-brand-slate/60">/10</span></>,
     });
   }
+  if (hasRottenTomatoes(rottenTomatoes)) {
+    facts.push({ label: "Rotten Tomatoes", value: <RottenTomatoesScores rt={rottenTomatoes} /> });
+  }
   return facts;
 }
 
 /** Topo da página do filme no celular: cena, título e pôster lado a lado, sinopse, notas e a barra de ações. */
-function MobileFilmHeader({ film, backdrop, directors, tagline, runtime, poster, stats, myRating, onOpenSheet, children }: {
+function MobileFilmHeader({ film, backdrop, directors, tagline, runtime, poster, stats, rottenTomatoes, myRating, onOpenSheet, children }: {
   film: Movie;
   backdrop: string | null;
   directors: CreditPerson[];
@@ -687,6 +662,7 @@ function MobileFilmHeader({ film, backdrop, directors, tagline, runtime, poster,
   runtime: string | null;
   poster: React.ReactNode;
   stats: MovieStats | undefined;
+  rottenTomatoes: RottenTomatoes | undefined;
   myRating: number | null;
   onOpenSheet?: () => void;
   children: React.ReactNode;
@@ -750,6 +726,7 @@ function MobileFilmHeader({ film, backdrop, directors, tagline, runtime, poster,
       {stats && (
         <div className="mt-7 px-5 py-6 border-y border-foreground/10">
           <MobileRatings stats={stats} myRating={myRating} />
+          <RottenTomatoesScores rt={rottenTomatoes} className="mt-5 text-sm" />
         </div>
       )}
 

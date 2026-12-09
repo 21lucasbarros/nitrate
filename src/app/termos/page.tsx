@@ -141,6 +141,10 @@ export default function TermsPage() {
           aqui apenas para identificar as obras.
         </p>
         <p>
+          As notas do Rotten Tomatoes vêm da <ExternalLink href="https://trakt.tv">Trakt</ExternalLink>. O Nitrate usa a
+          Trakt, mas não é endossado nem certificado por ela.
+        </p>
+        <p>
           O Nitrate não tem nenhuma relação com o Letterboxd. A importação apenas lê o arquivo que você mesmo exporta de
           lá.
         </p>

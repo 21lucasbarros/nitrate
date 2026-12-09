@@ -119,3 +119,16 @@ export interface WatchProviders {
 export function getWatchProviders(id: number): Promise<WatchProviders> {
   return apiFetch<WatchProviders>(`/movies/${id}/watch-providers`);
 }
+
+// Espelha RottenTomatoesDTO (filme ou série, via Trakt): tudo nulo quando o título não tem nota lá
+export interface RottenTomatoes {
+  critics: number | null; // Tomatometer, 0 a 100
+  criticsState: "fresh" | "rotten" | null;
+  audience: number | null; // Popcornmeter, 0 a 100
+  audienceState: "upright" | "spilled" | null;
+  url: string | null;
+}
+
+export function getMovieRottenTomatoes(id: number): Promise<RottenTomatoes> {
+  return apiFetch<RottenTomatoes>(`/movies/${id}/rotten-tomatoes`);
+}

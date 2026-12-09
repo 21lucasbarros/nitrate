@@ -20,6 +20,8 @@ import {
 
 import Header from "@/app/components/header";
 import { FactsAndWhereToWatch, NitrateRating, type Fact } from "@/app/components/movie-community";
+import { OutsideRatings, RottenTomatoesScores, hasRottenTomatoes } from "@/app/components/rotten-tomatoes";
+import type { RottenTomatoes } from "@/lib/services/movie-service";
 import { ShareSeriesStoryModal } from "@/app/components/review-story-share";
 import { SeriesReviewForm } from "@/app/components/series-review-form";
 import { TogetherWith, acceptedPartners } from "@/app/components/together-with";
@@ -43,6 +45,7 @@ import {
   getSeriesReviews,
   getSeriesState,
   getSeriesStats,
+  getSeriesRottenTomatoes,
   getSeriesWatchProviders,
   removeSeriesFromWatchlist,
 } from "@/lib/services/series-service";
@@ -111,6 +114,7 @@ function SeriesView({ series }: { series: Series }) {
   const details = useFetch(series.id, getSeriesDetails);
   const stats = useFetch(series.id, getSeriesStats);
   const providers = useFetch(series.id, getSeriesWatchProviders);
+  const rottenTomatoes = useFetch(series.id, getSeriesRottenTomatoes);
   const reviews = useFetch(series.id, getSeriesReviews);
   const myState = useFetch(status === "authenticated" ? series.id : null, getSeriesState);
 
@@ -225,6 +229,7 @@ function SeriesView({ series }: { series: Series }) {
               </div>
             )}
             {stats.data && <NitrateRating stats={stats.data} />}
+            <OutsideRatings rottenTomatoes={rottenTomatoes.data} tmdbRating={series.rating} />
           </aside>
 
           <div className="col-span-2 lg:col-span-1 lg:col-start-2 min-w-0">
@@ -277,7 +282,7 @@ function SeriesView({ series }: { series: Series }) {
             />
             <CastList cast={details.data?.cast} />
             <FactsAndWhereToWatch
-              facts={details.data ? seriesFacts(series, details.data) : []}
+              facts={details.data ? seriesFacts(series, details.data, rottenTomatoes.data) : []}
               providers={providers.data}
               subject="esta série"
             />
@@ -581,7 +586,7 @@ function CastList({ cast: castOrNull }: { cast: SeriesPerson[] | undefined }) {
 }
 
 /** Ficha técnica: os dados da série, cada um com o seu rótulo. */
-function seriesFacts(series: Series, details: SeriesDetails): Fact[] {
+function seriesFacts(series: Series, details: SeriesDetails, rottenTomatoes: RottenTomatoes | undefined): Fact[] {
   const facts: Fact[] = [];
 
   if (details.creators.length > 0) {
@@ -616,6 +621,9 @@ function seriesFacts(series: Series, details: SeriesDetails): Fact[] {
       label: "Nota TMDB",
       value: <><span className="tabular-nums">{formatScore(Math.round(series.rating * 10) / 10)}</span><span className="text-brand-slate/60">/10</span></>,
     });
+  }
+  if (hasRottenTomatoes(rottenTomatoes)) {
+    facts.push({ label: "Rotten Tomatoes", value: <RottenTomatoesScores rt={rottenTomatoes} /> });
   }
   return facts;
 }
