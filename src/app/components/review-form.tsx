@@ -7,11 +7,11 @@ import { getMoviePosters } from "@/lib/services/movie-service";
 import { acceptReviewInvite, createReview, deleteReview, updateReview } from "@/lib/services/review-service";
 import type { MovieReview, ReviewInvite } from "@/lib/types/review";
 import type { UserSummary } from "@/lib/types/user";
-import { canRate, type Movie } from "@/types/movie";
+import { canRate, rateLockLabel, type Movie } from "@/types/movie";
 import { easterEggFor } from "@/lib/easter-eggs";
 import { showQuote } from "@/lib/hooks/use-easter-eggs";
 import { clearReviewDraft, loadReviewDraft, reviewDraftKey, saveReviewDraft, type ReviewDraft } from "@/lib/review-draft";
-import { joinNames, runtimeLabel, shortDate, todayIso } from "@/utils/format";
+import { joinNames, runtimeLabel, todayIso } from "@/utils/format";
 import { CompanionPicker } from "./companion-picker";
 import { DeleteConfirmBar } from "./ui/delete-confirm-bar";
 import { ChangeablePoster, ChangeablePosterSmall, PosterPicker } from "./poster-picker";
@@ -337,7 +337,7 @@ export function ReviewForm({ movie, existing, previouslyWatched = false, previou
               ) : (
                 <span className="flex items-center gap-2 min-h-[38px] text-sm text-brand-slate/80">
                   <CalendarBlankIcon size={18} className="shrink-0" />
-                  {movie.releaseDate ? `Liberada na estreia, em ${shortDate(movie.releaseDate)}` : "Liberada quando o filme estrear"}
+                  {rateLockLabel(movie)}
                 </span>
               )}
             </div>

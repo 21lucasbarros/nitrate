@@ -52,7 +52,7 @@ import { createReview, getMovieReviews, updateReview } from "@/lib/services/revi
 import { getMovieState } from "@/lib/services/user-service";
 import { addToWatchlist, removeFromWatchlist } from "@/lib/services/watchlist-service";
 import type { MovieReview, ReviewRequest } from "@/lib/types/review";
-import { canRate, type Movie } from "@/types/movie";
+import { canRate, isReleased, rateLockLabel, type Movie } from "@/types/movie";
 import { runtimeLabel, shortDate, todayIso } from "@/utils/format";
 import { backdropUrl } from "@/utils/poster";
 import { toRating } from "@/utils/rating";
@@ -246,7 +246,7 @@ function FilmView({ film }: { film: Movie }) {
             <div className="hidden md:block">
             {/* linha de contexto acima do título: ano e gêneros */}
             <p className="flex flex-wrap items-center gap-x-2 text-xs uppercase tracking-[0.14em] text-foreground/70">
-              {!canRate(film) && (
+              {!isReleased(film) && (
                 <span className="px-2 py-0.5 mr-1 rounded-sm bg-brand-orange/15 text-brand-orange font-semibold">
                   {comingSoonLabel(film)}
                 </span>
@@ -465,12 +465,8 @@ function ActionPanel(props: {
               disabled={busy}
             />
           ) : (
-            // antes da estreia: dá para registrar e curtir, a nota só depois
-            <p className="text-sm text-brand-slate">
-              {props.film.releaseDate
-                ? `Liberada na estreia, em ${shortDate(props.film.releaseDate)}.`
-                : "Liberada quando o filme estrear."}
-            </p>
+            // antes da estreia: dá para registrar e curtir, a nota só 2 semanas antes
+            <p className="text-sm text-brand-slate">{rateLockLabel(props.film)}.</p>
           )}
         </div>
       </div>
@@ -656,8 +652,8 @@ function filmFacts(film: Movie, directors: CreditPerson[], runtime: string | nul
         : film.director,
     });
   }
-  if (film.releaseYear || !canRate(film)) {
-    facts.push({ label: "Lançamento", value: canRate(film) ? film.releaseYear : comingSoonLabel(film) });
+  if (film.releaseYear || !isReleased(film)) {
+    facts.push({ label: "Lançamento", value: isReleased(film) ? film.releaseYear : comingSoonLabel(film) });
   }
   if (runtime) facts.push({ label: "Duração", value: runtime });
   if (film.genres.length > 0) facts.push({ label: "Gêneros", value: film.genres.join(", ") });
@@ -717,7 +713,7 @@ function MobileFilmHeader({ film, backdrop, directors, tagline, runtime, poster,
 
       <div className="relative px-5 -mt-24 flex items-end gap-4">
         <div className="flex-1 min-w-0 pb-1">
-          {!canRate(film) && (
+          {!isReleased(film) && (
             <span className="inline-block mb-2 px-2 py-0.5 rounded-sm bg-brand-orange/15 text-[11px] uppercase tracking-[0.14em] font-semibold text-brand-orange">
               {comingSoonLabel(film)}
             </span>
