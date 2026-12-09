@@ -1,6 +1,5 @@
 import { apiFetch } from "../api-client";
 import type { AchievementAward, AdminStats, BadgeAward } from "../types/admin";
-import type { MovieList, MovieListRequest } from "../types/list";
 import type { Achievement } from "@/types/person";
 import type { Badge } from "../types/user";
 
@@ -58,27 +57,4 @@ export function awardSuperfanUser(username: string, user: string): Promise<Achie
 
 export function revokeAchievement(id: number): Promise<void> {
   return apiFetch<void>(`/admin/achievements/${id}`, { method: "DELETE" });
-}
-
-/** listas do Nitrate: todas, inclusive as privadas (rascunhos) */
-export function getOfficialListsAdmin(): Promise<MovieList[]> {
-  return apiFetch<MovieList[]>("/admin/lists");
-}
-
-/** completa (todos os filmes), para o editor */
-export function getOfficialListAdmin(id: number): Promise<MovieList> {
-  return apiFetch<MovieList>(`/admin/lists/${id}`);
-}
-
-export function createOfficialList(data: MovieListRequest): Promise<MovieList> {
-  return apiFetch<MovieList>("/admin/lists", { method: "POST", body: JSON.stringify(data) });
-}
-
-/** substitui tudo: nome, descrição, visibilidade e os filmes */
-export function updateOfficialList(id: number, data: MovieListRequest): Promise<MovieList> {
-  return apiFetch<MovieList>(`/admin/lists/${id}`, { method: "PUT", body: JSON.stringify(data) });
-}
-
-export function deleteOfficialList(id: number): Promise<void> {
-  return apiFetch<void>(`/admin/lists/${id}`, { method: "DELETE" });
 }
