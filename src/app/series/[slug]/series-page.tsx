@@ -36,6 +36,7 @@ import { SlowHint } from "@/app/components/ui/slow-hint";
 import { StarRating } from "@/app/components/ui/star-rating";
 import { ApiError } from "@/lib/api-client";
 import { useAuth } from "@/lib/auth-context";
+import { isOfficialProfile } from "@/lib/official";
 import { useFetch } from "@/lib/hooks/use-fetch";
 import {
   addSeriesToWatchlist,
@@ -110,13 +111,15 @@ export default function SeriesDetailPage({ initial }: { initial: Series | null }
 type Editing = { review: SeriesReview | null; season: number | null; episode: number | null };
 
 function SeriesView({ series }: { series: Series }) {
-  const { status } = useAuth();
+  const { status, user: me } = useAuth();
+  // a conta oficial só publica listas: não registra séries nem guarda na watchlist
+  const canLog = status === "authenticated" && !isOfficialProfile(me?.username);
   const details = useFetch(series.id, getSeriesDetails);
   const stats = useFetch(series.id, getSeriesStats);
   const providers = useFetch(series.id, getSeriesWatchProviders);
   const rottenTomatoes = useFetch(series.id, getSeriesRottenTomatoes);
   const reviews = useFetch(series.id, getSeriesReviews);
-  const myState = useFetch(status === "authenticated" ? series.id : null, getSeriesState);
+  const myState = useFetch(canLog ? series.id : null, getSeriesState);
 
   const [editing, setEditing] = useState<Editing | null>(null);
   const [watchlistBusy, setWatchlistBusy] = useState(false);
@@ -148,7 +151,7 @@ function SeriesView({ series }: { series: Series }) {
     stats.reload();
   };
 
-  const logSeason = status === "authenticated" && myState.data
+  const logSeason = canLog && myState.data
     ? (season: number | null, episode: number | null = null) => setEditing({ review: null, season, episode })
     : undefined;
 
@@ -208,7 +211,7 @@ function SeriesView({ series }: { series: Series }) {
           )}
 
           <aside className="col-span-2 md:col-span-2 lg:col-span-1 lg:row-span-2 lg:pt-16 grid sm:grid-cols-2 lg:grid-cols-1 gap-6 content-start">
-            {status === "authenticated" && myState.data && (
+            {canLog && myState.data && (
               <ActionPanel
                 watched={myReviews.length > 0}
                 liked={myReviews.some((r) => r.liked)}
@@ -303,7 +306,7 @@ function SeriesView({ series }: { series: Series }) {
         </div>
       </div>
 
-      {status === "authenticated" && myState.data && (
+      {canLog && myState.data && (
         <Modal
           open={editing !== null}
           onClose={() => setEditing(null)}

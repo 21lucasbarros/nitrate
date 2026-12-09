@@ -38,7 +38,7 @@ import { ListEditor } from "@/app/components/list-editor";
 import { SimilarUsers } from "@/app/components/similar-users";
 import { WhatToWatchButton } from "@/app/components/what-to-watch";
 import { UserList } from "@/app/components/user-list";
-import { Modal } from "@/app/components/ui/modal";
+import { PeopleModal } from "@/app/components/people-modal";
 import { SectionHeading } from "@/app/components/ui/section-heading";
 import { reviewHref } from "@/app/components/review-card";
 import { RecentReviewCard } from "@/app/components/recent-review-card";
@@ -185,7 +185,8 @@ function Profile() {
   const recentSeries = useFetch(tab === "perfil" ? username : null, getUserSeries);
   const following = useFetch(tab === "rede" || peopleModal === "following" ? username : null, getFollowing);
   const followers = useFetch(tab === "rede" || peopleModal === "followers" ? username : null, getFollowers);
-  const lists = useFetch(tab === "listas" || tab === "perfil" ? username : null, getUserLists);
+  // o perfil do Nitrate é só as listas, com qualquer ?tab= na URL
+  const lists = useFetch(tab === "listas" || tab === "perfil" || isOfficialProfile(username) ? username : null, getUserLists);
   // listas de outras pessoas que salvei: só no meu perfil
   const savedLists = useFetch(tab === "listas" && sameUsername(me?.username, username) ? username : null, fetchSavedLists);
   const favoritePeople = useFetch(tab === "perfil" ? username : null, getFavoritePeople);
@@ -313,7 +314,19 @@ function Profile() {
     watchlist: user.watchlistCount + (user.seriesWatchlistCount ?? 0),
   };
 
-  const stats: { label: string; value: number | undefined; onClick: () => void }[] = [
+  // a conta oficial só publica listas: no lugar de filmes, registros e seguindo, o total de listas
+  const stats: { label: string; value: number | undefined; onClick: () => void }[] = official ? [
+    {
+      label: lists.data?.length === 1 ? "lista" : "listas",
+      value: lists.data?.length,
+      onClick: () => document.getElementById("official-lists")?.scrollIntoView({ behavior: "smooth", block: "start" }),
+    },
+    {
+      label: user.followersCount === 1 ? "seguidor" : "seguidores",
+      value: user.followersCount,
+      onClick: () => setPeopleModal("followers"),
+    },
+  ] : [
     { label: user.filmsCount === 1 ? "filme" : "filmes", value: user.filmsCount, onClick: () => selectTab("filmes") },
     { label: diaryCount === 1 ? "registro" : "registros", value: diaryCount, onClick: () => selectTab("reviews") },
     { label: "seguindo", value: user.followingCount, onClick: () => setPeopleModal("following") },
@@ -402,7 +415,7 @@ function Profile() {
         <div className="lg:ml-auto flex flex-col gap-5 lg:items-end shrink-0">
           <div className="flex flex-wrap items-center gap-2">
             {/* a retrospectiva é só do dono do diário */}
-            {isMe && user.filmsCount > 0 && (
+            {isMe && !official && user.filmsCount > 0 && (
               <Link
                 href={`/u/${user.username}/retrospectiva/${retrospectiveYear()}`}
                 className="inline-flex items-center gap-1.5 h-9 px-3.5 rounded-md bg-brand-orange/10 ring-1 ring-brand-orange/30 text-sm font-medium text-brand-orange hover:bg-brand-orange/20 transition-colors"
@@ -411,13 +424,21 @@ function Profile() {
               </Link>
             )}
             {/* importar só aparece enquanto o diário está vazio: depois fica no menu da conta */}
-            {isMe && user.filmsCount === 0 && (
+            {isMe && !official && user.filmsCount === 0 && (
               <Link
                 href="/importar"
                 className="inline-flex items-center gap-1.5 h-9 px-3.5 rounded-md bg-brand-btn text-brand-btn-text text-sm font-semibold hover:bg-brand-btn/90 transition-colors"
               >
                 <DownloadSimpleIcon size={14} weight="bold" /> Importar do Letterboxd
               </Link>
+            )}
+            {isMe && official && (
+              <button
+                onClick={() => setCreatingList(true)}
+                className="inline-flex items-center gap-1.5 h-9 px-3.5 rounded-md bg-brand-btn text-brand-btn-text text-sm font-semibold hover:bg-brand-btn/90 transition-colors"
+              >
+                <PlusIcon size={14} weight="bold" /> Nova lista
+              </button>
             )}
             {isMe && (
               <Link
@@ -441,7 +462,7 @@ function Profile() {
           </div>
 
           {/* no celular os quatro números dividem a largura; do lg em diante ficam à direita */}
-          <dl className="grid grid-cols-4 sm:flex divide-x divide-foreground/10 py-3 sm:py-0 border-y border-foreground/10 sm:border-0 sm:-ml-5 lg:ml-0 lg:-mr-5">
+          <dl className={`grid ${official ? "grid-cols-2" : "grid-cols-4"} sm:flex divide-x divide-foreground/10 py-3 sm:py-0 border-y border-foreground/10 sm:border-0 sm:-ml-5 lg:ml-0 lg:-mr-5`}>
             {stats.map((stat) => (
               <div key={stat.label} className="px-1 sm:px-5 min-w-0">
                 <button onClick={stat.onClick} className="group w-full flex flex-col-reverse items-center">
@@ -455,384 +476,392 @@ function Profile() {
       </section>
 
 
-      <div
-        id="profile-tabs"
-        role="tablist"
-        aria-label="Seções do perfil"
-        // a linha de baixo é uma sombra interna (e não borda) para o sublinhado da aba ficar por cima
-        // sem transbordar: com -mb-px, o overflow-x-auto criava uma barra de rolagem vertical
-        className="flex gap-6 overflow-x-auto [scrollbar-width:none] shadow-[inset_0_-1px_0_rgb(236_237_238/0.1)] scroll-mt-24"
-      >
-        {TABS.map((t) => (
-          <button
-            key={t.id}
-            role="tab"
-            aria-selected={tab === t.id}
-            onClick={() => selectTab(t.id)}
-            className={`shrink-0 pb-3 text-sm border-b-2 transition-colors ${tab === t.id ? "border-brand-orange text-foreground" : "border-transparent text-brand-slate hover:text-foreground"}`}
-          >
-            {t.label}
-            {counts[t.id] !== undefined && <span className="ml-1.5 text-xs text-brand-slate/60">{counts[t.id]}</span>}
-          </button>
-        ))}
-      </div>
+      {official ? (
+        <section id="official-lists" className="scroll-mt-24">
+          <SectionHeading title="Listas" count={lists.data && lists.data.length > 0 ? lists.data.length : undefined} />
+          {!lists.data ? (
+            <Loading />
+          ) : lists.data.length > 0 ? (
+            <ul className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-x-6 gap-y-10">
+              {lists.data.map((list) => (
+                <li key={list.id}>
+                  <ListCard list={list} />
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="py-12 text-center text-brand-slate">
+              {isMe ? "Nenhuma lista publicada ainda." : "O Nitrate ainda não publicou nenhuma lista."}
+            </p>
+          )}
+        </section>
+      ) : (
+        <>
+        <div
+          id="profile-tabs"
+          role="tablist"
+          aria-label="Seções do perfil"
+          // a linha de baixo é uma sombra interna (e não borda) para o sublinhado da aba ficar por cima
+          // sem transbordar: com -mb-px, o overflow-x-auto criava uma barra de rolagem vertical
+          className="flex gap-6 overflow-x-auto [scrollbar-width:none] shadow-[inset_0_-1px_0_rgb(236_237_238/0.1)] scroll-mt-24"
+        >
+          {TABS.map((t) => (
+            <button
+              key={t.id}
+              role="tab"
+              aria-selected={tab === t.id}
+              onClick={() => selectTab(t.id)}
+              className={`shrink-0 pb-3 text-sm border-b-2 transition-colors ${tab === t.id ? "border-brand-orange text-foreground" : "border-transparent text-brand-slate hover:text-foreground"}`}
+            >
+              {t.label}
+              {counts[t.id] !== undefined && <span className="ml-1.5 text-xs text-brand-slate/60">{counts[t.id]}</span>}
+            </button>
+          ))}
+        </div>
 
-      <section role="tabpanel" className="pt-8">
-        {tab === "perfil" && (
-          <div className="flex flex-col gap-12">
-            <div className={`grid gap-12 ${showSide ? "lg:grid-cols-[minmax(0,1fr)_360px] lg:gap-10" : ""}`}>
-              <div className="flex flex-col gap-12 min-w-0">
-                {(user.favorites.length > 0 || isMe) && (
-                  <div>
-                    <SectionHeading
-                      title="Filmes favoritos"
-                      action={isMe && user.favorites.length > 0 ? <EditFavoritesButton onClick={() => setEditingFavorites(true)} /> : undefined}
-                    />
-                    <FavoriteFilms films={user.favorites} isMe={isMe} onEdit={() => setEditingFavorites(true)} />
-                  </div>
-                )}
-
-                <div>
-                  <SectionHeading
-                    title="Assistidos recentemente"
-                    // a aba Reviews, a linha do tempo com filmes e séries
-                    href={recentEntries && recentEntries.length >= RECENT_FILMS ? `${pathname}?tab=reviews` : undefined}
-                    linkLabel="Ver todos"
-                  />
-                  {!recentEntries ? (
-                    <Loading />
-                  ) : recentEntries.length > 0 ? (
-                    <MovieGrid
-                      variant="five"
-                      items={recentEntries.map((entry, index) => ({
-                        ...recentGridItem(entry),
-                        // no celular cabem 6 (3×2); no desktop mantém 5, alinhado com os favoritos
-                        className: index === RECENT_FILMS - 1 ? "sm:hidden" : undefined,
-                      }))}
-                    />
-                  ) : (
-                    <Empty isMe={isMe} me="Você ainda não registrou nenhum filme ou série." other={`${user.name} ainda não registrou nenhum filme ou série.`} />
-                  )}
-                </div>
-              </div>
-
-              {showSide && (
-                <aside className="flex flex-col gap-10 min-w-0">
-                  {(["actors", "directors"] as const).map((kind) =>
-                    !people ? (
-                      <PeopleSkeleton key={kind} />
-                    ) : (
-                      (people[kind].length > 0 || isMe) && (
-                        <div key={kind}>
-                          <SectionHeading
-                            title={kind === "actors" ? "Atores favoritos" : "Diretores favoritos"}
-                            action={isMe && people[kind].length > 0 ? <EditFavoritesButton onClick={() => setEditingPeople(kind)} /> : undefined}
-                          />
-                          <FavoritePeopleCompact kind={kind} people={people[kind]} isMe={isMe} onEdit={() => setEditingPeople(kind)} />
-                        </div>
-                      )
-                    ),
+        <section role="tabpanel" className="pt-8">
+          {tab === "perfil" && (
+            <div className="flex flex-col gap-12">
+              <div className={`grid gap-12 ${showSide ? "lg:grid-cols-[minmax(0,1fr)_360px] lg:gap-10" : ""}`}>
+                <div className="flex flex-col gap-12 min-w-0">
+                  {(user.favorites.length > 0 || isMe) && (
+                    <div>
+                      <SectionHeading
+                        title="Filmes favoritos"
+                        action={isMe && user.favorites.length > 0 ? <EditFavoritesButton onClick={() => setEditingFavorites(true)} /> : undefined}
+                      />
+                      <FavoriteFilms films={user.favorites} isMe={isMe} onEdit={() => setEditingFavorites(true)} />
+                    </div>
                   )}
 
                   <div>
                     <SectionHeading
-                      title="Listas"
-                      count={lists.data && lists.data.length > 0 ? lists.data.length : undefined}
-                      href={lists.data && lists.data.length > SIDE_LISTS ? `${pathname}?tab=listas` : undefined}
-                      linkLabel="Ver todas"
+                      title="Assistidos recentemente"
+                      // a aba Reviews, a linha do tempo com filmes e séries
+                      href={recentEntries && recentEntries.length >= RECENT_FILMS ? `${pathname}?tab=reviews` : undefined}
+                      linkLabel="Ver todos"
                     />
-                    {!lists.data ? (
-                      <div aria-hidden="true" className="h-14 rounded-md bg-surface animate-pulse" />
-                    ) : lists.data.length > 0 ? (
-                      <ul className="flex flex-col gap-1 -mt-2">
-                        {lists.data.slice(0, SIDE_LISTS).map((list) => (
-                          <li key={list.id}>
-                            <ListRow list={list} />
-                          </li>
-                        ))}
-                      </ul>
-                    ) : isMe ? (
-                      <button
-                        onClick={() => setCreatingList(true)}
-                        className="w-full flex flex-col items-center gap-2 py-5 rounded-md border border-dashed border-foreground/15 text-sm text-brand-slate hover:border-foreground/30 hover:text-foreground transition-colors"
-                      >
-                        <StackIcon size={24} weight="light" />
-                        Criar sua primeira lista
-                      </button>
+                    {!recentEntries ? (
+                      <Loading />
+                    ) : recentEntries.length > 0 ? (
+                      <MovieGrid
+                        variant="five"
+                        items={recentEntries.map((entry, index) => ({
+                          ...recentGridItem(entry),
+                          // no celular cabem 6 (3×2); no desktop mantém 5, alinhado com os favoritos
+                          className: index === RECENT_FILMS - 1 ? "sm:hidden" : undefined,
+                        }))}
+                      />
                     ) : (
-                      <div className="flex flex-col items-center gap-2 py-5 text-sm text-brand-slate/70">
-                        <StackIcon size={24} weight="light" />
-                        Nenhuma lista ainda
-                      </div>
+                      <Empty isMe={isMe} me="Você ainda não registrou nenhum filme ou série." other={`${user.name} ainda não registrou nenhum filme ou série.`} />
                     )}
                   </div>
-                </aside>
+                </div>
+
+                {showSide && (
+                  <aside className="flex flex-col gap-10 min-w-0">
+                    {(["actors", "directors"] as const).map((kind) =>
+                      !people ? (
+                        <PeopleSkeleton key={kind} />
+                      ) : (
+                        (people[kind].length > 0 || isMe) && (
+                          <div key={kind}>
+                            <SectionHeading
+                              title={kind === "actors" ? "Atores favoritos" : "Diretores favoritos"}
+                              action={isMe && people[kind].length > 0 ? <EditFavoritesButton onClick={() => setEditingPeople(kind)} /> : undefined}
+                            />
+                            <FavoritePeopleCompact kind={kind} people={people[kind]} isMe={isMe} onEdit={() => setEditingPeople(kind)} />
+                          </div>
+                        )
+                      ),
+                    )}
+
+                    <div>
+                      <SectionHeading
+                        title="Listas"
+                        count={lists.data && lists.data.length > 0 ? lists.data.length : undefined}
+                        href={lists.data && lists.data.length > SIDE_LISTS ? `${pathname}?tab=listas` : undefined}
+                        linkLabel="Ver todas"
+                      />
+                      {!lists.data ? (
+                        <div aria-hidden="true" className="h-14 rounded-md bg-surface animate-pulse" />
+                      ) : lists.data.length > 0 ? (
+                        <ul className="flex flex-col gap-1 -mt-2">
+                          {lists.data.slice(0, SIDE_LISTS).map((list) => (
+                            <li key={list.id}>
+                              <ListRow list={list} />
+                            </li>
+                          ))}
+                        </ul>
+                      ) : isMe ? (
+                        <button
+                          onClick={() => setCreatingList(true)}
+                          className="w-full flex flex-col items-center gap-2 py-5 rounded-md border border-dashed border-foreground/15 text-sm text-brand-slate hover:border-foreground/30 hover:text-foreground transition-colors"
+                        >
+                          <StackIcon size={24} weight="light" />
+                          Criar sua primeira lista
+                        </button>
+                      ) : (
+                        <div className="flex flex-col items-center gap-2 py-5 text-sm text-brand-slate/70">
+                          <StackIcon size={24} weight="light" />
+                          Nenhuma lista ainda
+                        </div>
+                      )}
+                    </div>
+                  </aside>
+                )}
+              </div>
+
+              {recentReviews.data && recentReviews.data.items.length > 0 && (
+                <div>
+                  <SectionHeading
+                    title="Últimas reviews"
+                    href={recentReviews.data.totalItems > RECENT_REVIEWS ? `${pathname}?tab=reviews` : undefined}
+                  />
+                  <div className="-mt-5 divide-y divide-foreground/[0.06]">
+                    {recentReviews.data.items.map((entry) => (
+                      <RecentReviewCard key={`${entry.kind}-${entry.review.id}`} entry={entry} />
+                    ))}
+                  </div>
+                </div>
               )}
             </div>
+          )}
 
-            {recentReviews.data && recentReviews.data.items.length > 0 && (
-              <div>
-                <SectionHeading
-                  title="Últimas reviews"
-                  href={recentReviews.data.totalItems > RECENT_REVIEWS ? `${pathname}?tab=reviews` : undefined}
-                />
-                <div className="-mt-5 divide-y divide-foreground/[0.06]">
-                  {recentReviews.data.items.map((entry) => (
-                    <RecentReviewCard key={`${entry.kind}-${entry.review.id}`} entry={entry} />
-                  ))}
+          {tab === "filmes" && (
+            <div>
+              <FilmsToolbar
+                total={films.data?.totalItems}
+                sort={sort}
+                likedOnly={likedOnly}
+                onChange={setFilmFilters}
+              />
+              {!films.data ? (
+                <Loading />
+              ) : films.data.items.length > 0 ? (
+                <div className={films.loading ? "opacity-50 transition-opacity" : ""}>
+                  <MovieGrid
+                    variant="library"
+                    items={films.data.items.map((film) => {
+                      const { review, viewings } = film;
+                      const several = viewings.length > 1;
+                      return {
+                        movie: review.movie,
+                        // visto mais de uma vez: o clique pergunta qual das vezes abrir
+                        href: reviewHref(review),
+                        onOpen: several ? () => setPickingFilm(film) : undefined,
+                        rating: review.rating,
+                        liked: review.liked,
+                        watchCount: viewings.length,
+                        reviewHref: !several && review.text ? reviewHref(review) : undefined,
+                        caption: several ? `Visto ${viewings.length} vezes` : <WatchedCaption watchedOn={review.watchedOn} rewatch={review.rewatch} />,
+                      };
+                    })}
+                  />
+                  <Pagination page={page} totalPages={films.data.totalPages} onChange={selectPage} />
                 </div>
-              </div>
-            )}
-          </div>
-        )}
+              ) : likedOnly ? (
+                <p className="py-12 text-center text-brand-slate">
+                  {isMe ? "Você ainda não curtiu nenhum filme." : `${user.name} ainda não curtiu nenhum filme.`}
+                </p>
+              ) : (
+                <Empty isMe={isMe} me="Você ainda não registrou nenhum filme." other={`${user.name} ainda não registrou nenhum filme.`} />
+              )}
+            </div>
+          )}
 
-        {tab === "filmes" && (
-          <div>
-            <FilmsToolbar
-              total={films.data?.totalItems}
+          {tab === "reviews" && (
+            <div>
+              <DiaryToolbar total={reviewsPage.data?.totalItems} type={diaryType} onChange={setDiaryType} />
+              {!reviewsPage.data ? (
+                <Loading />
+              ) : reviewsPage.data.items.length > 0 ? (
+                <div className={reviewsPage.loading ? "opacity-50 transition-opacity" : ""}>
+                  <DiaryList entries={reviewsPage.data.items} />
+                  <Pagination page={page} totalPages={reviewsPage.data.totalPages} onChange={selectPage} />
+                </div>
+              ) : (
+                <p className="py-12 text-center text-brand-slate">{emptyDiary(diaryType, isMe ? null : user.name)}</p>
+              )}
+            </div>
+          )}
+
+          {tab === "watchlist" && (
+            <div>
+              <WatchlistToolbar
+                series={watchlistSeries}
+                movieCount={user.watchlistCount}
+                seriesCount={user.seriesWatchlistCount}
+                onChange={setWatchlistType}
+                // só no próprio perfil, com algo na lista aberta
+                onClear={isMe && !clearing && ((watchlistSeries ? seriesWatchlist : watchlist).data?.length ?? 0) > 0 ? () => setClearing("confirm") : undefined}
+              />
+              {clearing && (
+                <div className="-mt-4 mb-8">
+                  <DeleteConfirmBar
+                    title={clearTitle(watchlistSeries, (watchlistSeries ? seriesWatchlist : watchlist).data?.length ?? 0)}
+                    busy={clearing === "busy"}
+                    onKeep={() => setClearing(null)}
+                    onConfirm={clearWatchlist}
+                  />
+                </div>
+              )}
+              {clearError && (
+                <p role="alert" className="-mt-4 mb-8 text-sm text-brand-crimson">
+                  Não foi possível remover tudo. Tente de novo para tirar o que sobrou.
+                </p>
+              )}
+              {(() => {
+                const state = watchlistSeries ? seriesWatchlist : watchlist;
+                if (state.loading || !state.data) {
+                  return state.error ? <p className="py-12 text-center text-brand-slate">Não foi possível carregar a watchlist.</p> : <Loading />;
+                }
+                const items: MovieGridItem[] = watchlistSeries
+                  ? (seriesWatchlist.data ?? []).map((item) => ({
+                      movie: { id: item.series.id, title: item.series.name, posterPath: item.series.posterPath, releaseYear: item.series.firstAirYear },
+                      href: seriesHref(item.series),
+                      caption: `Na lista ${timeAgo(item.addedAt)}`,
+                    }))
+                  : (watchlist.data ?? []).map((item) => ({ movie: item.movie, caption: `Na lista ${timeAgo(item.addedAt)}` }));
+                if (items.length === 0) {
+                  const what = watchlistSeries ? "de séries" : "de filmes";
+                  return <Empty isMe={isMe} me={`Sua watchlist ${what} está vazia.`} other={`A watchlist ${what} de ${user.name} está vazia.`} />;
+                }
+                // a API devolve a watchlist inteira (o sorteio precisa dela toda): a página é só um recorte
+                const totalPages = Math.ceil(items.length / FILMS_PER_PAGE);
+                const current = Math.min(page, totalPages); // ?page=9 numa watchlist de 3 páginas
+                return (
+                  <>
+                    {/* o sorteio só olha a watchlist que está aberta: filme com filme, série com série */}
+                    {isMe &&
+                      (watchlistSeries ? (
+                        <WhatToWatchButton variant="banner" series={(seriesWatchlist.data ?? []).map((item) => item.series)} className="mb-8" />
+                      ) : (
+                        <WhatToWatchButton variant="banner" movies={(watchlist.data ?? []).map((item) => item.movie)} className="mb-8" />
+                      ))}
+                    <MovieGrid variant="library" items={items.slice((current - 1) * FILMS_PER_PAGE, current * FILMS_PER_PAGE)} />
+                    <Pagination page={current} totalPages={totalPages} onChange={selectPage} />
+                  </>
+                );
+              })()}
+            </div>
+          )}
+
+          {tab === "series" && (
+            <ProfileSeries
+              username={user.username}
+              name={user.name}
+              isMe={isMe}
               sort={sort}
               likedOnly={likedOnly}
-              onChange={setFilmFilters}
+              onChange={setSeriesFilters}
             />
-            {!films.data ? (
-              <Loading />
-            ) : films.data.items.length > 0 ? (
-              <div className={films.loading ? "opacity-50 transition-opacity" : ""}>
-                <MovieGrid
-                  variant="library"
-                  items={films.data.items.map((film) => {
-                    const { review, viewings } = film;
-                    const several = viewings.length > 1;
-                    return {
-                      movie: review.movie,
-                      // visto mais de uma vez: o clique pergunta qual das vezes abrir
-                      href: reviewHref(review),
-                      onOpen: several ? () => setPickingFilm(film) : undefined,
-                      rating: review.rating,
-                      liked: review.liked,
-                      watchCount: viewings.length,
-                      reviewHref: !several && review.text ? reviewHref(review) : undefined,
-                      caption: several ? `Visto ${viewings.length} vezes` : <WatchedCaption watchedOn={review.watchedOn} rewatch={review.rewatch} />,
-                    };
-                  })}
-                />
-                <Pagination page={page} totalPages={films.data.totalPages} onChange={selectPage} />
-              </div>
-            ) : likedOnly ? (
-              <p className="py-12 text-center text-brand-slate">
-                {isMe ? "Você ainda não curtiu nenhum filme." : `${user.name} ainda não curtiu nenhum filme.`}
-              </p>
-            ) : (
-              <Empty isMe={isMe} me="Você ainda não registrou nenhum filme." other={`${user.name} ainda não registrou nenhum filme.`} />
-            )}
-          </div>
-        )}
+          )}
 
-        {tab === "reviews" && (
-          <div>
-            <DiaryToolbar total={reviewsPage.data?.totalItems} type={diaryType} onChange={setDiaryType} />
-            {!reviewsPage.data ? (
-              <Loading />
-            ) : reviewsPage.data.items.length > 0 ? (
-              <div className={reviewsPage.loading ? "opacity-50 transition-opacity" : ""}>
-                <DiaryList entries={reviewsPage.data.items} />
-                <Pagination page={page} totalPages={reviewsPage.data.totalPages} onChange={selectPage} />
-              </div>
-            ) : (
-              <p className="py-12 text-center text-brand-slate">{emptyDiary(diaryType, isMe ? null : user.name)}</p>
-            )}
-          </div>
-        )}
-
-        {tab === "watchlist" && (
-          <div>
-            <WatchlistToolbar
-              series={watchlistSeries}
-              movieCount={user.watchlistCount}
-              seriesCount={user.seriesWatchlistCount}
-              onChange={setWatchlistType}
-              // só no próprio perfil, com algo na lista aberta
-              onClear={isMe && !clearing && ((watchlistSeries ? seriesWatchlist : watchlist).data?.length ?? 0) > 0 ? () => setClearing("confirm") : undefined}
+          {tab === "conquistas" && (
+            <ProfileAchievements
+              username={user.username}
+              name={user.name}
+              isMe={isMe}
+              relicsHidden={user.relicsHidden}
+              onRelicsHiddenChange={(relicsHidden) => profile.setData({ ...user, relicsHidden })}
             />
-            {clearing && (
-              <div className="-mt-4 mb-8">
-                <DeleteConfirmBar
-                  title={clearTitle(watchlistSeries, (watchlistSeries ? seriesWatchlist : watchlist).data?.length ?? 0)}
-                  busy={clearing === "busy"}
-                  onKeep={() => setClearing(null)}
-                  onConfirm={clearWatchlist}
-                />
-              </div>
-            )}
-            {clearError && (
-              <p role="alert" className="-mt-4 mb-8 text-sm text-brand-crimson">
-                Não foi possível remover tudo. Tente de novo para tirar o que sobrou.
-              </p>
-            )}
-            {(() => {
-              const state = watchlistSeries ? seriesWatchlist : watchlist;
-              if (state.loading || !state.data) {
-                return state.error ? <p className="py-12 text-center text-brand-slate">Não foi possível carregar a watchlist.</p> : <Loading />;
-              }
-              const items: MovieGridItem[] = watchlistSeries
-                ? (seriesWatchlist.data ?? []).map((item) => ({
-                    movie: { id: item.series.id, title: item.series.name, posterPath: item.series.posterPath, releaseYear: item.series.firstAirYear },
-                    href: seriesHref(item.series),
-                    caption: `Na lista ${timeAgo(item.addedAt)}`,
-                  }))
-                : (watchlist.data ?? []).map((item) => ({ movie: item.movie, caption: `Na lista ${timeAgo(item.addedAt)}` }));
-              if (items.length === 0) {
-                const what = watchlistSeries ? "de séries" : "de filmes";
-                return <Empty isMe={isMe} me={`Sua watchlist ${what} está vazia.`} other={`A watchlist ${what} de ${user.name} está vazia.`} />;
-              }
-              // a API devolve a watchlist inteira (o sorteio precisa dela toda): a página é só um recorte
-              const totalPages = Math.ceil(items.length / FILMS_PER_PAGE);
-              const current = Math.min(page, totalPages); // ?page=9 numa watchlist de 3 páginas
-              return (
-                <>
-                  {/* o sorteio só olha a watchlist que está aberta: filme com filme, série com série */}
-                  {isMe &&
-                    (watchlistSeries ? (
-                      <WhatToWatchButton variant="banner" series={(seriesWatchlist.data ?? []).map((item) => item.series)} className="mb-8" />
-                    ) : (
-                      <WhatToWatchButton variant="banner" movies={(watchlist.data ?? []).map((item) => item.movie)} className="mb-8" />
-                    ))}
-                  <MovieGrid variant="library" items={items.slice((current - 1) * FILMS_PER_PAGE, current * FILMS_PER_PAGE)} />
-                  <Pagination page={current} totalPages={totalPages} onChange={selectPage} />
-                </>
-              );
-            })()}
-          </div>
-        )}
+          )}
 
-        {tab === "series" && (
-          <ProfileSeries
-            username={user.username}
-            name={user.name}
-            isMe={isMe}
-            sort={sort}
-            likedOnly={likedOnly}
-            onChange={setSeriesFilters}
-          />
-        )}
-
-        {tab === "conquistas" && (
-          <ProfileAchievements
-            username={user.username}
-            name={user.name}
-            isMe={isMe}
-            relicsHidden={user.relicsHidden}
-            onRelicsHiddenChange={(relicsHidden) => profile.setData({ ...user, relicsHidden })}
-          />
-        )}
-
-        {tab === "listas" && (
-          <div>
-            {isMe && (
-              <div className="-mt-2 mb-6 flex justify-end">
-                <button
-                  onClick={() => setCreatingList(true)}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-brand-btn text-brand-btn-text text-sm font-semibold hover:bg-brand-btn/90 transition-colors"
-                >
-                  <PlusIcon size={14} weight="bold" /> Nova lista
-                </button>
-              </div>
-            )}
-            {!lists.data ? (
-              <Loading />
-            ) : lists.data.length > 0 ? (
-              <ul className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-x-6 gap-y-10">
-                {lists.data.map((list) => (
-                  <li key={list.id}>
-                    <ListCard list={list} />
-                  </li>
-                ))}
-              </ul>
-            ) : (
-              <p className="py-12 text-center text-brand-slate">
-                {isMe
-                  ? "Você ainda não criou nenhuma lista. Que tal uma maratona ou a filmografia de um diretor?"
-                  : `${user.name} ainda não criou nenhuma lista pública.`}
-              </p>
-            )}
-
-            {savedLists.data && savedLists.data.length > 0 && (
-              <div className="mt-16">
-                <SectionHeading title="Listas salvas" count={savedLists.data.length} />
+          {tab === "listas" && (
+            <div>
+              {isMe && (
+                <div className="-mt-2 mb-6 flex justify-end">
+                  <button
+                    onClick={() => setCreatingList(true)}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-brand-btn text-brand-btn-text text-sm font-semibold hover:bg-brand-btn/90 transition-colors"
+                  >
+                    <PlusIcon size={14} weight="bold" /> Nova lista
+                  </button>
+                </div>
+              )}
+              {!lists.data ? (
+                <Loading />
+              ) : lists.data.length > 0 ? (
                 <ul className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-x-6 gap-y-10">
-                  {savedLists.data.map((list) => (
+                  {lists.data.map((list) => (
                     <li key={list.id}>
-                      <ListCard list={list} showOwner />
+                      <ListCard list={list} />
                     </li>
                   ))}
                 </ul>
-              </div>
-            )}
-          </div>
-        )}
+              ) : (
+                <p className="py-12 text-center text-brand-slate">
+                  {isMe
+                    ? "Você ainda não criou nenhuma lista. Que tal uma maratona ou a filmografia de um diretor?"
+                    : `${user.name} ainda não criou nenhuma lista pública.`}
+                </p>
+              )}
 
-        {tab === "rede" && (
-          <div className="flex flex-col gap-12">
-            {isMe && similar.data && similar.data.length > 0 && (
+              {savedLists.data && savedLists.data.length > 0 && (
+                <div className="mt-16">
+                  <SectionHeading title="Listas salvas" count={savedLists.data.length} />
+                  <ul className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-x-6 gap-y-10">
+                    {savedLists.data.map((list) => (
+                      <li key={list.id}>
+                        <ListCard list={list} showOwner />
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+            </div>
+          )}
+
+          {tab === "rede" && (
+            <div className="flex flex-col gap-12">
+              {isMe && similar.data && similar.data.length > 0 && (
+                <div>
+                  <SectionHeading title="Gostos parecidos com o seu" />
+                  <SimilarUsers users={similar.data} />
+                </div>
+              )}
               <div>
-                <SectionHeading title="Gostos parecidos com o seu" />
-                <SimilarUsers users={similar.data} />
+                <SectionHeading title="Seguindo" count={user.followingCount} />
+                {following.data ? (
+                  <UserList
+                    users={following.data}
+                    empty={isMe ? "Você ainda não segue ninguém. Busque perfis pelo nome na busca do topo." : `${user.name} ainda não segue ninguém.`}
+                  />
+                ) : (
+                  <Loading />
+                )}
               </div>
-            )}
-            <div>
-              <SectionHeading title="Seguindo" count={user.followingCount} />
-              {following.data ? (
-                <UserList
-                  users={following.data}
-                  empty={isMe ? "Você ainda não segue ninguém. Busque perfis pelo nome na busca do topo." : `${user.name} ainda não segue ninguém.`}
-                />
-              ) : (
-                <Loading />
-              )}
+              <div>
+                <SectionHeading title="Seguidores" count={user.followersCount} />
+                {followers.data ? (
+                  <UserList users={followers.data} empty={isMe ? "Ninguém segue você ainda." : `Ninguém segue ${user.name} ainda.`} />
+                ) : (
+                  <Loading />
+                )}
+              </div>
             </div>
-            <div>
-              <SectionHeading title="Seguidores" count={user.followersCount} />
-              {followers.data ? (
-                <UserList users={followers.data} empty={isMe ? "Ninguém segue você ainda." : `Ninguém segue ${user.name} ainda.`} />
-              ) : (
-                <Loading />
-              )}
-            </div>
-          </div>
-        )}
-      </section>
+          )}
+        </section>
+        </>
+      )}
 
-      <Modal
-        open={peopleModal !== null}
+      <PeopleModal
+        kind={peopleModal}
+        onKindChange={setPeopleModal}
+        // ir para outro perfil reaproveita esta página, então o modal precisa fechar
         onClose={() => setPeopleModal(null)}
-        label={peopleModal === "following" ? `Quem ${user.name} segue` : `Quem segue ${user.name}`}
-      >
-        <h2 className="pr-10 text-lg font-semibold">
-          {peopleModal === "following" ? "Seguindo" : "Seguidores"}
-          <span className="ml-2 text-sm font-normal text-brand-slate/70">
-            {peopleModal === "following" ? user.followingCount : user.followersCount}
-          </span>
-        </h2>
-        <div className="mt-5 -mx-3">
-          {(() => {
-            const list = peopleModal === "following" ? following : followers;
-            if (!list.data) return <Loading />;
-            return (
-              <UserList
-                users={list.data}
-                columns={1}
-                // ir para outro perfil reaproveita esta página, então o modal precisa fechar
-                onSelect={() => setPeopleModal(null)}
-                empty={
-                  peopleModal === "following"
-                    ? isMe ? "Você ainda não segue ninguém." : `${user.name} ainda não segue ninguém.`
-                    : isMe ? "Ninguém segue você ainda." : `Ninguém segue ${user.name} ainda.`
-                }
-              />
-            );
-          })()}
-        </div>
-      </Modal>
+        ownerName={user.name}
+        counts={{ following: user.followingCount, followers: user.followersCount }}
+        // a conta oficial não segue ninguém: o modal fica só com os seguidores
+        kinds={official ? ["followers"] : undefined}
+        users={(peopleModal === "following" ? following : followers).data ?? null}
+        empty={
+          peopleModal === "following"
+            ? isMe ? "Você ainda não segue ninguém." : `${user.name} ainda não segue ninguém.`
+            : isMe ? "Ninguém segue você ainda." : `Ninguém segue ${official ? "o Nitrate" : user.name} ainda.`
+        }
+      />
 
       <ViewingPicker film={pickingFilm} onClose={() => setPickingFilm(null)} />
 
@@ -852,6 +881,7 @@ function Profile() {
         <ListEditor
           open={creatingList}
           onClose={() => setCreatingList(false)}
+          official={official}
           onSaved={(list) => router.push(listHref(list))}
         />
       )}

@@ -19,6 +19,7 @@ import {
   UsersIcon,
 } from "@phosphor-icons/react";
 import { useAuth } from "@/lib/auth-context";
+import { isOfficialProfile } from "@/lib/official";
 import { Avatar } from "./ui/avatar";
 
 const item = "flex items-center gap-3 mx-1.5 px-2.5 py-2 rounded text-sm text-foreground/85 hover:bg-surface-strong hover:text-foreground transition-colors";
@@ -50,6 +51,7 @@ export function UserMenu() {
 
   if (status !== "authenticated") return null;
 
+  const official = isOfficialProfile(user.username);
   const close = () => setOpen(false);
   const handleSignOut = () => {
     close();
@@ -99,15 +101,19 @@ export function UserMenu() {
             <Link href="/series" onClick={close} role="menuitem" className={item}>
               <TelevisionSimpleIcon size={16} className="text-brand-slate" /> Séries
             </Link>
-            <Link href="/amigos" onClick={close} role="menuitem" className={item}>
-              <UsersIcon size={16} className="text-brand-slate" /> Amigos
-            </Link>
-            <Link href={`/u/${user.username}?tab=watchlist`} onClick={close} role="menuitem" className={item}>
-              <BookmarkSimpleIcon size={16} className="text-brand-slate" /> Watchlist
-            </Link>
-            <Link href="/calendario" onClick={close} role="menuitem" className={item}>
-              <CalendarBlankIcon size={16} className="text-brand-slate" /> Calendário
-            </Link>
+            {!official && (
+              <>
+                <Link href="/amigos" onClick={close} role="menuitem" className={item}>
+                  <UsersIcon size={16} className="text-brand-slate" /> Amigos
+                </Link>
+                <Link href={`/u/${user.username}?tab=watchlist`} onClick={close} role="menuitem" className={item}>
+                  <BookmarkSimpleIcon size={16} className="text-brand-slate" /> Watchlist
+                </Link>
+                <Link href="/calendario" onClick={close} role="menuitem" className={item}>
+                  <CalendarBlankIcon size={16} className="text-brand-slate" /> Calendário
+                </Link>
+              </>
+            )}
           </div>
 
           <div className="my-1.5 border-t border-foreground/5" />
@@ -115,15 +121,20 @@ export function UserMenu() {
           <Link href={`/u/${user.username}`} onClick={close} role="menuitem" className={item}>
             <UserIcon size={16} className="text-brand-slate" /> Meu perfil
           </Link>
-          <Link href={`/u/${user.username}?tab=filmes`} onClick={close} role="menuitem" className={item}>
-            <FilmStripIcon size={16} className="text-brand-slate" /> Meus filmes
-          </Link>
-          <Link href={`/u/${user.username}/retrospectiva`} onClick={close} role="menuitem" className={item}>
-            <SparkleIcon size={16} weight="fill" className="text-brand-orange" /> Retrospectiva
-          </Link>
-          <Link href="/importar" onClick={close} role="menuitem" className={item}>
-            <DownloadSimpleIcon size={16} className="text-brand-slate" /> Importar do Letterboxd
-          </Link>
+          {/* a conta oficial só publica listas: sem diário, retrospectiva e importação */}
+          {!official && (
+            <>
+              <Link href={`/u/${user.username}?tab=filmes`} onClick={close} role="menuitem" className={item}>
+                <FilmStripIcon size={16} className="text-brand-slate" /> Meus filmes
+              </Link>
+              <Link href={`/u/${user.username}/retrospectiva`} onClick={close} role="menuitem" className={item}>
+                <SparkleIcon size={16} weight="fill" className="text-brand-orange" /> Retrospectiva
+              </Link>
+              <Link href="/importar" onClick={close} role="menuitem" className={item}>
+                <DownloadSimpleIcon size={16} className="text-brand-slate" /> Importar do Letterboxd
+              </Link>
+            </>
+          )}
 
           <div className="my-1.5 border-t border-foreground/5" />
 

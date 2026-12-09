@@ -5,6 +5,7 @@ import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import { ListIcon, XIcon } from "@phosphor-icons/react";
 import { useAuth } from "@/lib/auth-context";
+import { isOfficialProfile } from "@/lib/official";
 import { useLogoEgg } from "@/lib/hooks/use-easter-eggs";
 import { sameUsername } from "@/utils/username";
 import { DreamBigLogo } from "./easter-eggs/dream-big-logo";
@@ -62,7 +63,8 @@ export default function Header({ variant = "auto" }: { variant?: HeaderVariant }
         <nav aria-label="Navegação Principal" className="hidden md:flex items-center gap-1">
           <NavLink href="/movies" active={isActive(pathname, ["/movies", "/film", "/person"])}>Filmes</NavLink>
           <NavLink href="/series" active={isActive(pathname, ["/series"])}>Séries</NavLink>
-          {auth.status === "authenticated" ? (
+          {/* a conta oficial só publica listas: sem amigos, watchlist e calendário */}
+          {auth.status === "authenticated" && !isOfficialProfile(auth.user.username) && (
             <>
               <NavLink href="/amigos" active={isActive(pathname, ["/amigos"])}>Amigos</NavLink>
               {/* useSearchParams precisa de Suspense para o build estático do Next */}
@@ -71,7 +73,8 @@ export default function Header({ variant = "auto" }: { variant?: HeaderVariant }
               </Suspense>
               <NavLink href="/calendario" active={isActive(pathname, ["/calendario"])}>Calendário</NavLink>
             </>
-          ) : (
+          )}
+          {auth.status !== "authenticated" && (
             <NavLink href="/importar" active={isActive(pathname, ["/importar"])}>Importar</NavLink>
           )}
         </nav>

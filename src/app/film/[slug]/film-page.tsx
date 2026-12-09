@@ -35,6 +35,7 @@ import { Modal } from "@/app/components/ui/modal";
 import { FactsAndWhereToWatch, NitrateRating, type Fact } from "@/app/components/movie-community";
 import { ApiError } from "@/lib/api-client";
 import { useAuth } from "@/lib/auth-context";
+import { isOfficialProfile } from "@/lib/official";
 import { easterEggFor } from "@/lib/easter-eggs";
 import { showQuote, useMovieEasterEgg } from "@/lib/hooks/use-easter-eggs";
 import { OutsideRatings, RottenTomatoesScores, hasRottenTomatoes } from "@/app/components/rotten-tomatoes";
@@ -108,6 +109,8 @@ function FilmView({ film }: { film: Movie }) {
   const providers = useFetch(film.id, getWatchProviders);
   const rottenTomatoes = useFetch(film.id, getMovieRottenTomatoes);
   const myState = useFetch(status === "authenticated" ? film.id : null, getMovieState);
+  // a conta oficial só publica listas: no lugar de registrar, avaliar e guardar, só "Adicionar a uma lista"
+  const official = isOfficialProfile(me?.username);
   useMovieEasterEgg(film);
   const egg = easterEggFor(film);
 
@@ -156,7 +159,9 @@ function FilmView({ film }: { film: Movie }) {
 
   // o mesmo painel no lado direito (desktop) e dentro da gaveta (celular)
   const actionPanel = (inSheet: boolean) =>
-    status === "authenticated" && myState.data ? (
+    status === "authenticated" && official ? (
+      <ListsOnlyPanel film={film} />
+    ) : status === "authenticated" && myState.data ? (
       <ActionPanel
         film={film}
         review={myReview}
@@ -204,9 +209,9 @@ function FilmView({ film }: { film: Movie }) {
           >
             <Avatar name={me.name} username={me.username} avatar={me.avatar} size="xs" />
             <span className="flex-1 min-w-0 text-sm truncate">
-              {timesWatched > 0 ? "Você registrou este filme" : inWatchlist ? "Está na sua watchlist" : "Registrar, avaliar ou guardar"}
+              {official ? "Adicionar a uma lista" : timesWatched > 0 ? "Você registrou este filme" : inWatchlist ? "Está na sua watchlist" : "Registrar, avaliar ou guardar"}
             </span>
-            {myReview?.rating != null && <StarRating rating={toRating(myReview.rating)} size={12} />}
+            {!official && myReview?.rating != null && <StarRating rating={toRating(myReview.rating)} size={12} />}
             <DotsThreeIcon size={22} weight="bold" className="shrink-0 text-brand-slate" />
           </button>
         )}
@@ -359,6 +364,25 @@ function FilmView({ film }: { film: Movie }) {
         </Modal>
       )}
     </>
+  );
+}
+
+/** O painel da conta oficial, que não registra nem avalia: só põe o filme numa das listas do Nitrate. */
+function ListsOnlyPanel({ film }: { film: Movie }) {
+  const [adding, setAdding] = useState(false);
+
+  return (
+    <div className="rounded-lg bg-surface p-5 ring-1 ring-foreground/5 shadow-xl shadow-black/30">
+      <p className="text-sm text-brand-slate">A conta do Nitrate não registra filmes: ela publica listas.</p>
+      <button
+        type="button"
+        onClick={() => setAdding(true)}
+        className="mt-4 w-full inline-flex items-center justify-center gap-2 py-2.5 rounded-md bg-brand-btn text-brand-btn-text text-sm font-semibold hover:bg-brand-btn/90 transition-colors"
+      >
+        <ListPlusIcon size={16} weight="bold" /> Adicionar a uma lista
+      </button>
+      <AddToListModal open={adding} movie={film} onClose={() => setAdding(false)} />
+    </div>
   );
 }
 
