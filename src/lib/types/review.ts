@@ -106,5 +106,6 @@ export interface Recommendation {
   releaseYear: number | null;
   posterPath: string | null;
   score: number;
-  reasons: string[]; // os motivos mais fortes primeiro
+  reasons: string[]; // os motivos mais fortes primeiro (legado/fallback)
+  explanation?: string | null; // justificativa personalizada em linguagem natural
 }
