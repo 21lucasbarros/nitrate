@@ -8,6 +8,7 @@ export interface Series {
   slug: string | null; // "breaking-bad-2008"
   name: string;
   firstAirYear: number | null;
+  firstAirDate?: string | null; // yyyy-mm-dd; opcional para compatibilidade com API anterior
   lastAirYear: number | null; // null se ainda está no ar
   status: string | null; // como vem do TMDB: "Returning Series", "Ended"...
   numberOfSeasons: number | null;

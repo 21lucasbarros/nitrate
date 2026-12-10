@@ -44,10 +44,15 @@ export function useFetch<A, T>(arg: A | null, fetcher: (arg: A) => Promise<T>, i
 
   const reload = useCallback(() => setVersion((v) => v + 1), []);
 
-  // atualiza os dados localmente (ex.: depois de um POST que já devolve o recurso)
+  // atualiza os dados localmente (ex.: depois de um POST que já devolve o recurso); aceita valor ou updater funcional
   const setData = useCallback(
-    (data: T) => {
-      if (arg !== null) setState({ arg, version, data });
+    (data: T | ((prev: T | undefined) => T)) => {
+      if (arg === null) return;
+      setState((prev) => {
+        const previousData = prev !== null && prev.arg === arg ? prev.data : undefined;
+        const nextData = typeof data === "function" ? (data as (p: T | undefined) => T)(previousData) : data;
+        return { arg, version, data: nextData };
+      });
     },
     [arg, version],
   );

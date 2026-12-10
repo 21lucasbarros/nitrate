@@ -38,6 +38,7 @@ import { ListCard, ListRow, listHref } from "@/app/components/list-card";
 import { ListEditor } from "@/app/components/list-editor";
 import { SimilarUsers } from "@/app/components/similar-users";
 import { WhatToWatchButton } from "@/app/components/what-to-watch";
+import { WatchlistQuickAdd } from "@/app/components/watchlist-quick-add";
 import { UserList } from "@/app/components/user-list";
 import { PeopleModal } from "@/app/components/people-modal";
 import { SectionHeading } from "@/app/components/ui/section-heading";
@@ -69,13 +70,14 @@ import {
 import { getSavedLists, getUserLists } from "@/lib/services/list-service";
 import { getUserSeries, getUserSeriesWatchlist, removeSeriesFromWatchlist } from "@/lib/services/series-service";
 import { removeFromWatchlist } from "@/lib/services/watchlist-service";
-import { episodeCode, seasonLabel, seriesBadgeLabel, type SeriesReview } from "@/types/series";
+import { episodeCode, seasonLabel, seriesBadgeLabel, type SeriesReview, type SeriesWatchlistItem } from "@/types/series";
 import { seriesHref, seriesReviewHref } from "@/utils/series-link";
-import type { FilmEntry, MovieReview } from "@/lib/types/review";
+import type { FilmEntry, MovieReview, WatchlistItem } from "@/lib/types/review";
 import type { Page } from "@/lib/types/page";
 import type { FavoritePeopleKind } from "@/types/person";
 import { getMovieCredits } from "@/lib/services/movie-service";
-import { compactDate, retrospectiveYear, timeAgo } from "@/utils/format";
+import { compactDate, retrospectiveYear, timeAgo, todayIso } from "@/utils/format";
+import { isMovieUpcoming, isSeriesUpcoming, partitionByRelease, upcomingReleaseLabel } from "@/utils/release";
 import { filmHref } from "@/utils/movie-link";
 import { backdropUrl } from "@/utils/poster";
 import { sameUsername } from "@/utils/username";
@@ -156,9 +158,10 @@ function Profile() {
   // modal aberto pelos números "seguindo" / "seguidores" do topo
   const [peopleModal, setPeopleModal] = useState<"following" | "followers" | null>(null);
   const [pickingCover, setPickingCover] = useState(false);
-  // aba Watchlist: a confirmação de limpar tudo e o aviso se alguma remoção falhar
+  // aba Watchlist: a confirmação de limpar tudo, o aviso se alguma remoção falhar e os filmes adicionados nesta sessão
   const [clearing, setClearing] = useState<"confirm" | "busy" | null>(null);
   const [clearError, setClearError] = useState(false);
+  const [addedMovieTmdbIds, setAddedMovieTmdbIds] = useState<Set<number>>(() => new Set());
   // perfil bloqueado: o @ de quem a pessoa escolheu ver mesmo assim
   const [revealedBlocked, setRevealedBlocked] = useState<string | null>(null);
 
@@ -271,6 +274,7 @@ function Profile() {
       : await removeAll((watchlist.data ?? []).map((item) => item.movie.id), removeFromWatchlist);
     setClearing(null);
     profile.setData(watchlistSeries ? { ...user, seriesWatchlistCount: remaining } : { ...user, watchlistCount: remaining });
+    if (!watchlistSeries) setAddedMovieTmdbIds(new Set());
     if (remaining > 0) {
       setClearError(true);
       (watchlistSeries ? seriesWatchlist : watchlist).reload();
@@ -279,6 +283,48 @@ function Profile() {
     } else {
       watchlist.setData([]);
     }
+    refreshUser();
+  };
+
+  // adiciona um filme pela busca da Watchlist, atualizando lista, contadores e sorteio sem recarregar a página
+  const handleAddedMovieToWatchlist = (item: WatchlistItem, tmdbId: number) => {
+    setAddedMovieTmdbIds((prev) => {
+      const next = new Set(prev);
+      next.add(tmdbId);
+      return next;
+    });
+    if (watchlist.data) {
+      const alreadyInList = watchlist.data.some((entry) => entry.movie.id === item.movie.id);
+      watchlist.setData((prev) => {
+        const current = prev ?? [];
+        return current.some((entry) => entry.movie.id === item.movie.id) ? current : [item, ...current];
+      });
+      if (!alreadyInList) {
+        profile.setData((prev) => (prev ? { ...prev, watchlistCount: prev.watchlistCount + 1 } : user));
+      }
+    } else {
+      watchlist.reload();
+      profile.reload();
+    }
+    refreshUser();
+  };
+
+  // adiciona uma série pela busca da Watchlist, atualizando lista, contadores e sorteio sem recarregar a página
+  const handleAddedSeriesToWatchlist = (item: SeriesWatchlistItem) => {
+    if (seriesWatchlist.data) {
+      const alreadyInList = seriesWatchlist.data.some((entry) => entry.series.id === item.series.id);
+      seriesWatchlist.setData((prev) => {
+        const current = prev ?? [];
+        return current.some((entry) => entry.series.id === item.series.id) ? current : [item, ...current];
+      });
+      if (!alreadyInList) {
+        profile.setData((prev) => (prev ? { ...prev, seriesWatchlistCount: (prev.seriesWatchlistCount ?? 0) + 1 } : user));
+      }
+    } else {
+      seriesWatchlist.reload();
+      profile.reload();
+    }
+    refreshUser();
   };
 
   // push: o "voltar" do navegador volta para a página anterior
@@ -724,6 +770,28 @@ function Profile() {
                 movieCount={user.watchlistCount}
                 seriesCount={user.seriesWatchlistCount}
                 onChange={setWatchlistType}
+                search={
+                  isMe ? (
+                    <WatchlistQuickAdd
+                      key={watchlistSeries ? "series" : "movies"}
+                      kind={watchlistSeries ? "series" : "movies"}
+                      existingIds={
+                        new Set(
+                          watchlistSeries
+                            ? (seriesWatchlist.data ?? []).map((item) => item.series.id)
+                            : (watchlist.data ?? []).map((item) => item.movie.id),
+                        )
+                      }
+                      existingTmdbIds={
+                        watchlistSeries
+                          ? new Set((seriesWatchlist.data ?? []).map((item) => item.series.tmdbId))
+                          : addedMovieTmdbIds
+                      }
+                      onAddedMovie={handleAddedMovieToWatchlist}
+                      onAddedSeries={handleAddedSeriesToWatchlist}
+                    />
+                  ) : undefined
+                }
                 // só no próprio perfil, com algo na lista aberta
                 onClear={isMe && !clearing && ((watchlistSeries ? seriesWatchlist : watchlist).data?.length ?? 0) > 0 ? () => setClearing("confirm") : undefined}
               />
@@ -747,30 +815,109 @@ function Profile() {
                 if (state.loading || !state.data) {
                   return state.error ? <p className="py-12 text-center text-brand-slate">Não foi possível carregar a watchlist.</p> : <Loading />;
                 }
-                const items: MovieGridItem[] = watchlistSeries
-                  ? (seriesWatchlist.data ?? []).map((item) => ({
-                      movie: { id: item.series.id, title: item.series.name, posterPath: item.series.posterPath, releaseYear: item.series.firstAirYear },
-                      href: seriesHref(item.series),
-                      caption: `Na lista ${timeAgo(item.addedAt)}`,
-                    }))
-                  : (watchlist.data ?? []).map((item) => ({ movie: item.movie, caption: `Na lista ${timeAgo(item.addedAt)}` }));
-                if (items.length === 0) {
+                const today = todayIso();
+                const partitioned = watchlistSeries
+                  ? (() => {
+                      const { released, upcoming } = partitionByRelease(seriesWatchlist.data ?? [], (entry) =>
+                        isSeriesUpcoming(entry.series, today),
+                      );
+                      return {
+                        upcomingCount: upcoming.length,
+                        entries: [
+                          ...released.map((item) => ({
+                            upcoming: false as const,
+                            gridItem: {
+                              movie: { id: item.series.id, title: item.series.name, posterPath: item.series.posterPath, releaseYear: item.series.firstAirYear },
+                              href: seriesHref(item.series),
+                              caption: `Na lista ${timeAgo(item.addedAt)}`,
+                            } satisfies MovieGridItem,
+                          })),
+                          ...upcoming.map((item) => ({
+                            upcoming: true as const,
+                            gridItem: upcomingWatchlistItem(
+                              { id: item.series.id, title: item.series.name, posterPath: item.series.posterPath, releaseYear: item.series.firstAirYear },
+                              seriesHref(item.series),
+                              item.series.firstAirDate,
+                              item.addedAt,
+                            ),
+                          })),
+                        ],
+                      };
+                    })()
+                  : (() => {
+                      const { released, upcoming } = partitionByRelease(watchlist.data ?? [], (entry) =>
+                        isMovieUpcoming(entry.movie, today),
+                      );
+                      return {
+                        upcomingCount: upcoming.length,
+                        entries: [
+                          ...released.map((item) => ({
+                            upcoming: false as const,
+                            gridItem: {
+                              movie: item.movie,
+                              caption: `Na lista ${timeAgo(item.addedAt)}`,
+                            } satisfies MovieGridItem,
+                          })),
+                          ...upcoming.map((item) => ({
+                            upcoming: true as const,
+                            gridItem: upcomingWatchlistItem(item.movie, undefined, item.movie.releaseDate, item.addedAt),
+                          })),
+                        ],
+                      };
+                    })();
+
+                if (partitioned.entries.length === 0) {
                   const what = watchlistSeries ? "de séries" : "de filmes";
-                  return <Empty isMe={isMe} me={`Sua watchlist ${what} está vazia.`} other={`A watchlist ${what} de ${user.name} está vazia.`} />;
+                  return (
+                    <Empty
+                      isMe={isMe}
+                      me={`Sua watchlist ${what} está vazia.`}
+                      other={`A watchlist ${what} de ${user.name} está vazia.`}
+                      href={watchlistSeries ? "/series" : "/movies"}
+                      linkLabel={watchlistSeries ? "Explorar séries" : "Explorar filmes"}
+                    />
+                  );
                 }
                 // a API devolve a watchlist inteira (o sorteio precisa dela toda): a página é só um recorte
-                const totalPages = Math.ceil(items.length / FILMS_PER_PAGE);
+                const totalPages = Math.ceil(partitioned.entries.length / FILMS_PER_PAGE);
                 const current = Math.min(page, totalPages); // ?page=9 numa watchlist de 3 páginas
+                const pageEntries = partitioned.entries.slice((current - 1) * FILMS_PER_PAGE, current * FILMS_PER_PAGE);
+                const pageReleased = pageEntries.filter((entry) => !entry.upcoming).map((entry) => entry.gridItem);
+                const pageUpcoming = pageEntries.filter((entry) => entry.upcoming).map((entry) => entry.gridItem);
+
                 return (
                   <>
-                    {/* o sorteio só olha a watchlist que está aberta: filme com filme, série com série */}
+                    {/* o sorteio só olha a watchlist que está aberta e exclui os títulos que ainda não estrearam */}
                     {isMe &&
                       (watchlistSeries ? (
                         <WhatToWatchButton variant="banner" series={(seriesWatchlist.data ?? []).map((item) => item.series)} className="mb-8" />
                       ) : (
                         <WhatToWatchButton variant="banner" movies={(watchlist.data ?? []).map((item) => item.movie)} className="mb-8" />
                       ))}
-                    <MovieGrid variant="library" items={items.slice((current - 1) * FILMS_PER_PAGE, current * FILMS_PER_PAGE)} />
+
+                    {pageReleased.length > 0 && <MovieGrid variant="library" items={pageReleased} />}
+
+                    {pageUpcoming.length > 0 && (
+                      <div className={pageReleased.length > 0 ? "mt-10 pt-8 border-t border-foreground/10" : ""}>
+                        <div className="mb-5 flex flex-wrap items-center justify-between gap-2">
+                          <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.16em] text-brand-slate">
+                            <CalendarBlankIcon size={14} weight="bold" className="text-brand-orange" />
+                            <span>Ainda não estrearam</span>
+                            <span className="font-normal tabular-nums text-brand-slate/60">{partitioned.upcomingCount}</span>
+                          </div>
+                          {isMe && !watchlistSeries && (
+                            <Link
+                              href="/calendario"
+                              className="text-xs text-brand-slate hover:text-brand-orange transition-colors"
+                            >
+                              Ver no calendário
+                            </Link>
+                          )}
+                        </div>
+                        <MovieGrid variant="library" items={pageUpcoming} />
+                      </div>
+                    )}
+
                     <Pagination page={current} totalPages={totalPages} onChange={selectPage} />
                   </>
                 );
@@ -979,21 +1126,23 @@ function SocialLink({ href, label, children }: { href: string; label: string; ch
   );
 }
 
-/** barra da aba Watchlist: filmes e séries separados, com o total de cada uma, e o botão de limpar */
-function WatchlistToolbar({ series, movieCount, seriesCount, onChange, onClear }: {
+/** barra da aba Watchlist: filmes e séries separados, busca para adicionar rápido e botão de limpar */
+function WatchlistToolbar({ series, movieCount, seriesCount, onChange, onClear, search }: {
   series: boolean;
   movieCount: number;
   seriesCount: number | undefined;
   onChange: (type: "filmes" | "series") => void;
   onClear?: () => void;
+  search?: React.ReactNode;
 }) {
   const options = [
     { id: "filmes" as const, label: "Filmes", count: movieCount, active: !series },
     { id: "series" as const, label: "Séries", count: seriesCount, active: series },
   ];
   return (
-    <div className="-mt-2 mb-8 flex items-center gap-3">
+    <div className="-mt-2 mb-8 flex flex-wrap items-center gap-3">
       <SegmentedControl label="Watchlist de" options={options} onChange={onChange} />
+      {search && <div className="order-last w-full md:order-none md:ml-2 md:w-72 lg:w-80">{search}</div>}
       {onClear && (
         <button
           type="button"
@@ -1001,11 +1150,44 @@ function WatchlistToolbar({ series, movieCount, seriesCount, onChange, onClear }
           className="ml-auto shrink-0 inline-flex items-center gap-1.5 h-9 px-3 rounded-md text-sm text-brand-slate hover:text-brand-crimson hover:bg-brand-crimson/10 transition-colors"
         >
           <TrashIcon size={15} />
-          Limpar watchlist
+          <span className="hidden sm:inline">Limpar watchlist</span>
+          <span className="sm:hidden">Limpar</span>
         </button>
       )}
     </div>
   );
+}
+
+/** item da watchlist que ainda não estreou: selo discreto, pôster suavizado e data de estreia abaixo */
+function upcomingWatchlistItem(
+  movie: MovieGridItem["movie"],
+  href: string | undefined,
+  releaseDate: string | null | undefined,
+  addedAt: string,
+): MovieGridItem {
+  const releaseLabel = upcomingReleaseLabel(releaseDate);
+  return {
+    movie,
+    href,
+    muted: true,
+    badge: (
+      <span className="inline-flex items-center gap-1 min-w-0 text-brand-orange">
+        <CalendarBlankIcon size={11} weight="bold" className="shrink-0" />
+        <span className="truncate sm:hidden">Em breve</span>
+        <span className="truncate hidden sm:inline">Ainda não estreou</span>
+      </span>
+    ),
+    caption: `Na lista ${timeAgo(addedAt)}`,
+    footer: (
+      <p
+        title={releaseLabel}
+        className="flex items-start gap-1 text-[11px] leading-tight text-brand-slate tabular-nums"
+      >
+        <CalendarBlankIcon size={12} className="shrink-0 mt-[1px] text-brand-orange/80" />
+        <span>{releaseLabel}</span>
+      </p>
+    ),
+  };
 }
 
 /** abas pequenas em pílula: a opção ativa ganha fundo, o resto fica discreto */
@@ -1179,13 +1361,19 @@ function WatchedCaption({ watchedOn, rewatch }: { watchedOn: string | null; rewa
   );
 }
 
-function Empty({ isMe, me, other }: { isMe: boolean; me: string; other: string }) {
+function Empty({ isMe, me, other, href = "/movies", linkLabel = "Explorar filmes" }: {
+  isMe: boolean;
+  me: string;
+  other: string;
+  href?: string;
+  linkLabel?: string;
+}) {
   return (
     <div className="py-12 text-center text-brand-slate">
       <p>{isMe ? me : other}</p>
       {isMe && (
-        <Link href="/movies" className="inline-block mt-4 font-medium text-brand-orange hover:underline underline-offset-4">
-          Explorar filmes
+        <Link href={href} className="inline-block mt-4 font-medium text-brand-orange hover:underline underline-offset-4">
+          {linkLabel}
         </Link>
       )}
     </div>

@@ -26,6 +26,10 @@ export interface MovieGridItem {
   badge?: React.ReactNode;
   /** quem está vendo já assistiu: olho no canto direito do pôster */
   watched?: boolean;
+  /** tratamento visual discreto para títulos que ainda não estrearam */
+  muted?: boolean;
+  /** informação discreta abaixo do pôster (ex.: data de estreia na watchlist) */
+  footer?: React.ReactNode;
   /** linha abaixo do título, com showTitles (personagem, função...) */
   subtitle?: React.ReactNode;
   /** troca a navegação do clique por uma ação (o href continua valendo para abrir em nova aba) */
@@ -56,21 +60,26 @@ export const POSTER_LINK =
 
 /** O pôster com o efeito de película do hover (anel, granulado, perfurações e o painel com o título).
  *  Vai dentro de um link com POSTER_LINK, que tem o `group`. */
-export function FilmPoster({ movie, size, sizes, badge, watched, caption, showTitle = true }: {
+export function FilmPoster({ movie, size, sizes, badge, watched, muted = false, caption, showTitle = true }: {
   movie: { title: string; posterPath: string | null; releaseYear?: number | null };
   size?: PosterSize;
   sizes?: string;
   badge?: React.ReactNode;
   watched?: boolean;
+  muted?: boolean;
   caption?: React.ReactNode;
   /** título e ano no painel do hover; desligado quando o título já aparece abaixo do pôster */
   showTitle?: boolean;
 }) {
   return (
-    <div className="relative overflow-hidden rounded-md transition-shadow duration-300 group-hover:ring-2 group-hover:ring-brand-orange/80 group-hover:shadow-[0_10px_30px_-8px_rgba(255,122,51,0.45)] group-focus-visible:ring-2 group-focus-visible:ring-brand-orange/80">
-      <Poster title={movie.title} posterPath={movie.posterPath} size={size} sizes={sizes} />
+    <div
+      className={`relative overflow-hidden rounded-md transition-shadow duration-300 ${muted ? "ring-1 ring-inset ring-brand-orange/25" : ""} group-hover:ring-2 group-hover:ring-brand-orange/80 group-hover:shadow-[0_10px_30px_-8px_rgba(255,122,51,0.45)] group-focus-visible:ring-2 group-focus-visible:ring-brand-orange/80`}
+    >
+      <div className={muted ? "brightness-90 saturate-[0.72] transition-[filter] duration-300 group-hover:brightness-100 group-hover:saturate-100 group-focus-visible:brightness-100 group-focus-visible:saturate-100 motion-reduce:transition-none" : undefined}>
+        <Poster title={movie.title} posterPath={movie.posterPath} size={size} sizes={sizes} />
+      </div>
       {badge && (
-        <span className="pointer-events-none absolute top-1.5 left-1.5 inline-flex items-center gap-1 h-6 px-1.5 rounded-md bg-black/75 backdrop-blur-sm text-[11px] font-semibold tabular-nums text-white ring-1 ring-white/10">
+        <span className="pointer-events-none absolute top-1.5 left-1.5 max-w-[calc(100%-0.75rem)] inline-flex items-center gap-1 h-6 px-1.5 rounded-md bg-black/75 backdrop-blur-sm text-[11px] font-semibold tabular-nums text-white ring-1 ring-white/10">
           {badge}
         </span>
       )}
@@ -130,7 +139,7 @@ export function MovieGrid({ items, variant = "default", showTitles = false }: Mo
 
   return (
     <ul className={`grid ${cols} gap-x-3 gap-y-5 sm:gap-x-4`}>
-      {items.map(({ movie, href, rating, liked, rewatch, watchCount = 1, reviewHref, caption, badge, watched, subtitle, onOpen, className }, index) => (
+      {items.map(({ movie, href, rating, liked, rewatch, watchCount = 1, reviewHref, caption, badge, watched, muted, footer, subtitle, onOpen, className }, index) => (
         // o mesmo filme pode aparecer mais de uma vez no diário (reassistido)
         <li key={`${movie.id}-${index}`} className={className}>
           <Link
@@ -150,6 +159,7 @@ export function MovieGrid({ items, variant = "default", showTitles = false }: Mo
               sizes="(min-width: 1024px) 180px, 30vw"
               badge={badge}
               watched={watched}
+              muted={muted}
               caption={caption}
               showTitle={!showTitles}
             />
@@ -163,6 +173,7 @@ export function MovieGrid({ items, variant = "default", showTitles = false }: Mo
               <p className="mt-0.5 text-xs text-brand-slate/70 truncate">{subtitle}</p>
             )}
           </Link>
+          {footer && <div className="mt-1.5">{footer}</div>}
           {(rating != null || liked || rewatch || watchCount > 1 || reviewHref) && (
             <div className="flex items-center gap-1.5 mt-2">
               {rating != null && <StarRating rating={toRating(rating)} size={12} />}

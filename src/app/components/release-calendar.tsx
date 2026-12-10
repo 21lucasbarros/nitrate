@@ -5,18 +5,17 @@ import type { Movie } from "@/types/movie";
 import type { WatchlistItem } from "@/lib/types/review";
 import { monthLabel, todayIso } from "@/utils/format";
 import { filmHref } from "@/utils/movie-link";
+import { isMovieUpcoming, parseIsoDate } from "@/utils/release";
 import { Poster } from "./ui/poster";
 
 const WEEKDAYS = ["dom", "seg", "ter", "qua", "qui", "sex", "sáb"];
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 /**
- * Ainda não estreou: a palavra do backend (`released`) vem primeiro; sem ela, a data de estreia.
- * A data que vem na watchlist já é a do Brasil.
+ * Ainda não estreou: delega para a classificação compartilhada (a data que vem na watchlist já é a do Brasil).
  */
 export function isUpcoming(movie: Movie, today = todayIso()): boolean {
-  if (movie.released === false) return true;
-  return !!movie.releaseDate && movie.releaseDate > today;
+  return isMovieUpcoming(movie, today);
 }
 
 /** "hoje", "amanhã", "em 12 dias" a partir de "2027-01-21" */
@@ -39,9 +38,9 @@ function parseDate(isoDate: string): Date {
 export function ReleaseCalendar({ items }: { items: WatchlistItem[] }) {
   const today = todayIso();
   const dated = items
-    .filter((item) => item.movie.releaseDate)
+    .filter((item) => parseIsoDate(item.movie.releaseDate) !== null)
     .sort((a, b) => a.movie.releaseDate!.localeCompare(b.movie.releaseDate!));
-  const undated = items.filter((item) => !item.movie.releaseDate);
+  const undated = items.filter((item) => parseIsoDate(item.movie.releaseDate) === null);
 
   const months = new Map<string, WatchlistItem[]>();
   for (const item of dated) {
