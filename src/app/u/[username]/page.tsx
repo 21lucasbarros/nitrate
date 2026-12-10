@@ -397,7 +397,7 @@ function Profile() {
       )}
 
       <section className={`relative flex flex-col lg:flex-row lg:items-end gap-6 pb-8 sm:pb-10 ${hasCover ? "pt-6 sm:pt-20" : ""}`}>
-        <div className="flex flex-col sm:flex-row sm:items-end gap-5 min-w-0">
+        <div className="flex flex-col sm:flex-row sm:items-center gap-5 min-w-0">
           <div className="shrink-0 w-fit rounded-full ring-4 ring-background shadow-2xl shadow-black/60">
             <Avatar name={user.name} username={user.username} avatar={user.avatar} size="xl" />
           </div>
@@ -904,6 +904,8 @@ function Profile() {
           onSaved={(saved) => {
             profile.setData({ ...user, cover: saved.cover ?? null });
             setPickingCover(false);
+            // a conta também: as configurações mostram o fundo a partir dela
+            refreshUser();
           }}
         />
       )}

@@ -17,13 +17,15 @@ interface PosterPickerProps {
   /** `isDefault` = é o pôster do título (salvar volta ao padrão) */
   onPick: (path: string, isDefault: boolean) => void;
   onBack: () => void;
+  /** o texto do voltar (o padrão é para o formulário de review) */
+  backLabel?: string;
 }
 
 /**
  * Escolher, entre os pôsteres do filme ou da série no TMDB, o que aparece nas suas reviews, no diário
  * e nos favoritos.
  */
-export function PosterPicker({ id, load, kind, title, selected, onPick, onBack }: PosterPickerProps) {
+export function PosterPicker({ id, load, kind, title, selected, onPick, onBack, backLabel = "Voltar à review" }: PosterPickerProps) {
   const posters = useFetch(id, load);
   const theTitle = kind === "movie" ? "o filme" : "a série";
   const defaultLabel = kind === "movie" ? "Pôster do filme" : "Pôster da série";
@@ -39,7 +41,7 @@ export function PosterPicker({ id, load, kind, title, selected, onPick, onBack }
           onClick={onBack}
           className="inline-flex items-center gap-1.5 text-sm text-brand-slate hover:text-foreground transition-colors"
         >
-          <ArrowLeftIcon size={14} /> Voltar à review
+          <ArrowLeftIcon size={14} /> {backLabel}
         </button>
         <h2 className="mt-2 text-lg font-semibold truncate">Pôster de {title}</h2>
         <p className="mt-1 text-sm text-brand-slate">

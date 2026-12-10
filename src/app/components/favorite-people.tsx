@@ -3,13 +3,13 @@
 import { useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { ArrowDownIcon, ArrowUpIcon, CircleNotchIcon, PlusIcon, UserIcon, XIcon } from "@phosphor-icons/react";
+import { CheckCircleIcon, CircleNotchIcon, DotsSixVerticalIcon, PlusIcon, UserIcon, XIcon } from "@phosphor-icons/react";
 import { useFetch } from "@/lib/hooks/use-fetch";
 import { useDebouncedValue } from "@/lib/hooks/use-debounced-value";
 import { searchPeople } from "@/lib/services/person-service";
 import { MAX_FAVORITE_PEOPLE, setMyFavoritePeople } from "@/lib/services/user-service";
 import { departmentLabel, type FavoritePeopleKind, type FavoritePerson, type PersonSummary } from "@/types/person";
-import { IconButton } from "./ui/icon-button";
+import { DraggableSlot, useFavoriteSlots } from "./favorite-slots";
 import { Modal } from "./ui/modal";
 import { SearchInput } from "./ui/search-input";
 import { PersonPhoto } from "./ui/person-photo";
@@ -102,8 +102,12 @@ function splitName(name: string): [string, string] {
 }
 
 const MIN_QUERY = 2;
+const SEARCH_ID = "favorite-people-search";
 
-/** Modal para escolher e ordenar atores ou diretores favoritos. Salva a lista inteira de uma vez. */
+/**
+ * Modal para escolher e ordenar atores ou diretores favoritos: a busca em cima e os 5 retratos embaixo.
+ * Salva a lista inteira de uma vez.
+ */
 export function FavoritePeopleEditor({ kind, initial, onClose, onSaved }: {
   /** null = fechado */
   kind: FavoritePeopleKind | null;
@@ -112,7 +116,7 @@ export function FavoritePeopleEditor({ kind, initial, onClose, onSaved }: {
   onSaved: (kind: FavoritePeopleKind, people: FavoritePerson[]) => void;
 }) {
   return (
-    <Modal open={kind !== null} onClose={onClose} label={kind ? `Editar ${LABELS[kind].title.toLowerCase()}` : ""}>
+    <Modal open={kind !== null} onClose={onClose} label={kind ? `Editar ${LABELS[kind].title.toLowerCase()}` : ""} size="wide">
       {/* key: reabrir o modal recomeça da lista salva */}
       {kind && (
         <Editor
@@ -133,7 +137,8 @@ function Editor({ kind, initial, onClose, onSaved }: {
   onClose: () => void;
   onSaved: (people: FavoritePerson[]) => void;
 }) {
-  const [picks, setPicks] = useState<FavoritePerson[]>(initial);
+  const slots = useFavoriteSlots(initial, MAX_FAVORITE_PEOPLE);
+  const [hover, setHover] = useState<number | null>(null);
   const [query, setQuery] = useState("");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -141,114 +146,174 @@ function Editor({ kind, initial, onClose, onSaved }: {
   const labels = LABELS[kind];
   const debounced = useDebouncedValue(query.trim(), 350);
   const results = useFetch(debounced.length >= MIN_QUERY ? debounced : null, searchPeople);
-  const full = picks.length >= MAX_FAVORITE_PEOPLE;
 
   // quem é do departamento da lista aparece primeiro (a busca do TMDB mistura atores e equipe)
   const sorted = results.data
     ? [...results.data].sort((a, b) => Number(b.department === labels.department) - Number(a.department === labels.department))
     : undefined;
 
+  const isPicked = (tmdbId: number) => slots.picks.some((p) => p.tmdbId === tmdbId);
+
   const add = (person: PersonSummary) => {
-    if (full) return;
-    setPicks((current) =>
-      current.some((p) => p.tmdbId === person.tmdbId)
-        ? current
-        : [...current, { tmdbId: person.tmdbId, name: person.name, profilePath: person.profilePath, slug: person.slug }],
-    );
+    if (slots.full || isPicked(person.tmdbId)) return;
+    slots.place({ tmdbId: person.tmdbId, name: person.name, profilePath: person.profilePath, slug: person.slug });
     setQuery("");
   };
 
-  const move = (index: number, delta: number) => {
-    setPicks((current) => {
-      const next = [...current];
-      const [item] = next.splice(index, 1);
-      next.splice(index + delta, 0, item);
-      return next;
-    });
+  /** clicar numa vaga vazia: ela recebe o próximo escolhido, e o foco vai para a busca */
+  const choose = (index: number) => {
+    slots.setTarget(index);
+    requestAnimationFrame(() => document.getElementById(SEARCH_ID)?.focus());
   };
 
   const save = async () => {
     setSaving(true);
     setError(null);
     try {
-      onSaved(await setMyFavoritePeople(kind, picks.map((p) => p.tmdbId)));
+      onSaved(await setMyFavoritePeople(kind, slots.picks.map((p) => p.tmdbId)));
     } catch {
       setError("Não foi possível salvar. Tente novamente.");
       setSaving(false);
     }
   };
 
+  const searching = !slots.full && debounced.length >= MIN_QUERY;
+  const noun = kind === "actors" ? "pessoas" : "diretores";
+
   return (
     <div>
-      <h2 className="text-xl font-semibold">{labels.title}</h2>
-      <p className="mt-1 text-sm text-brand-slate">Até {MAX_FAVORITE_PEOPLE}, na ordem em que aparecem no perfil.</p>
+      <header className="pr-10">
+        <h2 className="text-xl font-semibold">{labels.title}</h2>
+        <p className="mt-0.5 text-sm text-brand-slate">Até {MAX_FAVORITE_PEOPLE}, na ordem do perfil. Arraste para trocar de lugar.</p>
+      </header>
 
-      <ol className="mt-6 flex flex-col gap-2">
-        {picks.map((person, i) => (
-          <li key={person.tmdbId} className="flex items-center gap-3 p-2 pr-3 rounded-md bg-background/60">
-            <span className="w-5 text-center text-sm text-brand-slate tabular-nums">{i + 1}</span>
-            <PersonPhoto name={person.name} profilePath={person.profilePath} sizes="40px" className="w-10 shrink-0" />
-            <span className="flex-1 min-w-0 truncate">{person.name}</span>
-            <IconButton label="Subir" disabled={i === 0} onClick={() => move(i, -1)}><ArrowUpIcon size={16} /></IconButton>
-            <IconButton label="Descer" disabled={i === picks.length - 1} onClick={() => move(i, 1)}><ArrowDownIcon size={16} /></IconButton>
-            <IconButton label="Remover" onClick={() => setPicks(picks.filter((p) => p.tmdbId !== person.tmdbId))}><XIcon size={16} /></IconButton>
-          </li>
-        ))}
-        {Array.from({ length: MAX_FAVORITE_PEOPLE - picks.length }, (_, i) => (
-          <li key={`vazio-${i}`} className="flex items-center gap-3 p-2 rounded-md border border-dashed border-foreground/10 text-brand-slate/60 text-sm">
-            <span className="w-5 text-center text-sm tabular-nums">{picks.length + i + 1}</span>
-            <span className="w-10 h-10 rounded-full bg-foreground/5" />
-            vazio
-          </li>
-        ))}
+      {/* os resultados abrem por cima dos retratos: o modal não muda de tamanho enquanto busca */}
+      <div className="relative mt-6">
+        <SearchInput
+          autoFocus={!slots.full}
+          tone="panel"
+          value={slots.full ? "" : query}
+          onChange={setQuery}
+          pending={results.loading}
+          label={
+            slots.full
+              ? `As ${MAX_FAVORITE_PEOPLE} vagas estão ocupadas. Tire alguém para escolher outra pessoa.`
+              : slots.target !== null ? `${labels.search} para a vaga ${slots.target + 1}` : labels.search
+          }
+          className={slots.full ? "opacity-60" : ""}
+          inputProps={{ id: SEARCH_ID, disabled: slots.full }}
+        />
+        {searching && (
+          <ul className="absolute inset-x-0 top-full z-30 mt-2 max-h-80 overflow-y-auto flex flex-col p-1.5 rounded-lg bg-surface ring-1 ring-foreground/10 shadow-2xl shadow-black/60">
+            {results.loading && !sorted && (
+              <li className="flex items-center gap-2 px-3 py-3 text-sm text-brand-slate">
+                <CircleNotchIcon size={16} className="animate-spin" /> Buscando…
+              </li>
+            )}
+            {sorted?.slice(0, 8).map((person) => {
+              const already = isPicked(person.tmdbId);
+              const detail = [departmentLabel(person.department), ...person.knownFor.slice(0, 2)].filter(Boolean).join(" · ");
+              return (
+                <li key={person.tmdbId}>
+                  <button
+                    onClick={() => add(person)}
+                    disabled={already}
+                    className="group w-full flex items-center gap-3 px-3 py-2 rounded-md text-left hover:bg-background/60 disabled:opacity-50 transition-colors"
+                  >
+                    <PersonPhoto name={person.name} profilePath={person.profilePath} sizes="40px" className="w-10 shrink-0" />
+                    <span className="flex-1 min-w-0">
+                      <span className="block truncate">{person.name}</span>
+                      {detail && <span className="block text-xs text-brand-slate truncate">{detail}</span>}
+                    </span>
+                    {already ? (
+                      <span className="text-xs text-brand-slate">já está</span>
+                    ) : (
+                      <PlusIcon size={16} className="text-brand-slate group-hover:text-brand-orange transition-colors" />
+                    )}
+                  </button>
+                </li>
+              );
+            })}
+            {sorted?.length === 0 && <li className="px-3 py-3 text-sm text-brand-slate">Ninguém encontrado.</li>}
+          </ul>
+        )}
+      </div>
+
+      <ol className="mt-6 grid grid-cols-2 sm:grid-cols-5 gap-3">
+        {slots.slots.map((person, i) => {
+          const src = person && profileUrl(person.profilePath, "h632");
+          return (
+            <li key={i} data-slot={i} className={`min-w-0 rounded-xl ${hover === i ? "ring-2 ring-brand-orange ring-offset-2 ring-offset-surface" : ""}`}>
+              {person ? (
+                <DraggableSlot
+                  index={i}
+                  id={person.tmdbId}
+                  axis="x"
+                  onSwap={slots.swap}
+                  onRemove={slots.remove}
+                  onHover={setHover}
+                  className="group h-full flex flex-col gap-3 p-3 rounded-xl bg-background/50 ring-1 ring-foreground/10 hover:ring-foreground/20 transition-shadow"
+                >
+                  <div className="flex items-center justify-between">
+                    <DotsSixVerticalIcon size={16} weight="bold" className="shrink-0 text-brand-slate/50 group-hover:text-foreground transition-colors" aria-hidden />
+                    <button
+                      type="button"
+                      onClick={() => slots.remove(i)}
+                      // não começa um arrastar ao clicar no X
+                      onPointerDown={(e) => e.stopPropagation()}
+                      aria-label={`Tirar ${person.name}`}
+                      title="Tirar"
+                      className="p-0.5 rounded-full text-brand-slate hover:text-foreground hover:bg-surface-strong transition-colors"
+                    >
+                      <XIcon size={14} />
+                    </button>
+                  </div>
+                  <span className="relative block w-full aspect-2/3 overflow-hidden rounded-md bg-surface ring-1 ring-foreground/10 shadow-lg shadow-black/40">
+                    {src ? (
+                      <Image src={src} alt="" fill sizes="(min-width: 640px) 170px, 45vw" draggable={false} className="object-cover pointer-events-none" />
+                    ) : (
+                      <UserIcon size={28} weight="light" className="absolute inset-0 m-auto text-foreground/25" />
+                    )}
+                  </span>
+                  <p className="text-center text-sm font-medium leading-snug line-clamp-2" title={person.name}>{person.name}</p>
+                </DraggableSlot>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => choose(i)}
+                  className={`w-full h-full flex flex-col gap-3 p-3 rounded-xl border border-dashed transition-colors ${
+                    slots.target === i ? "border-brand-orange/60 bg-brand-orange/5" : "border-foreground/15 hover:border-foreground/30"
+                  }`}
+                >
+                  {/* a mesma altura da linha de cima dos cartões cheios */}
+                  <span className="h-[18px]" />
+                  <span
+                    className={`w-full aspect-2/3 rounded-md flex flex-col items-center justify-center gap-1.5 px-2 bg-foreground/[0.03] text-center text-xs ${
+                      slots.target === i ? "text-brand-orange" : "text-brand-slate/60"
+                    }`}
+                  >
+                    <PlusIcon size={18} />
+                    {slots.target === i ? "Escolha na busca" : "Vaga livre"}
+                  </span>
+                </button>
+              )}
+            </li>
+          );
+        })}
       </ol>
 
-      {!full && (
-        <div className="mt-6">
-          <SearchInput
-            autoFocus
-            tone="panel"
-            value={query}
-            onChange={setQuery}
-            pending={results.loading}
-            label={labels.search}
-          />
-          {debounced.length >= MIN_QUERY && (
-            <ul className="mt-2 max-h-64 overflow-y-auto flex flex-col">
-              {results.loading && !results.data && (
-                <li className="flex items-center gap-2 px-3 py-3 text-sm text-brand-slate">
-                  <CircleNotchIcon size={16} className="animate-spin" /> Buscando…
-                </li>
-              )}
-              {sorted?.slice(0, 8).map((person) => {
-                const already = picks.some((p) => p.tmdbId === person.tmdbId);
-                const detail = [departmentLabel(person.department), ...person.knownFor.slice(0, 2)].filter(Boolean).join(" · ");
-                return (
-                  <li key={person.tmdbId}>
-                    <button
-                      onClick={() => add(person)}
-                      disabled={already}
-                      className="w-full flex items-center gap-3 px-3 py-2 rounded-md text-left hover:bg-background/60 disabled:opacity-50 transition-colors"
-                    >
-                      <PersonPhoto name={person.name} profilePath={person.profilePath} sizes="40px" className="w-10 shrink-0" />
-                      <span className="flex-1 min-w-0">
-                        <span className="block truncate">{person.name}</span>
-                        {detail && <span className="block text-xs text-brand-slate truncate">{detail}</span>}
-                      </span>
-                      <span className="text-xs text-brand-slate">{already ? "já está" : "adicionar"}</span>
-                    </button>
-                  </li>
-                );
-              })}
-              {results.data?.length === 0 && <li className="px-3 py-3 text-sm text-brand-slate">Ninguém encontrado.</li>}
-            </ul>
+      <footer className="mt-6 pt-5 border-t border-foreground/10 flex flex-wrap items-center justify-end gap-3">
+        <p className="mr-auto flex items-center gap-1.5 text-sm text-brand-slate">
+          {error ? (
+            <span className="text-brand-crimson">{error}</span>
+          ) : (
+            <>
+              <CheckCircleIcon size={16} weight="fill" className={slots.full ? "text-brand-orange" : "text-brand-slate/50"} />
+              {slots.picks.length} de {MAX_FAVORITE_PEOPLE} {noun}
+              <span className="hidden sm:inline"> · Arraste para reordenar</span>
+            </>
           )}
-        </div>
-      )}
-
-      {error && <p className="mt-4 text-sm text-brand-crimson">{error}</p>}
-
-      <div className="mt-8 flex justify-end gap-3">
+        </p>
         <button onClick={onClose} className="px-4 py-2 rounded-md text-sm text-brand-slate hover:text-foreground">
           Cancelar
         </button>
@@ -259,7 +324,7 @@ function Editor({ kind, initial, onClose, onSaved }: {
         >
           {saving ? "Salvando…" : "Salvar"}
         </button>
-      </div>
+      </footer>
     </div>
   );
 }

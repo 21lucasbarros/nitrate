@@ -197,6 +197,14 @@ export function setMyFavorites(movieIds: number[]): Promise<Movie[]> {
   return apiFetch<Movie[]>("/users/me/favorites", { method: "PUT", body: JSON.stringify({ movieIds }) });
 }
 
+/**
+ * o pôster do filme no meu perfil (reviews, diário e favoritos), mesmo sem registro do filme;
+ * `posterPath` vem de getMoviePosters, e "" volta ao pôster do filme
+ */
+export function setMyMoviePoster(movieId: number, posterPath: string): Promise<{ movieId: number; posterPath: string | null; custom: boolean }> {
+  return apiFetch(`/users/me/posters/${movieId}`, { method: "PUT", body: JSON.stringify({ posterPath }) });
+}
+
 export const MAX_FAVORITE_PEOPLE = 5;
 
 export function getFavoritePeople(username: string): Promise<FavoritePeople> {

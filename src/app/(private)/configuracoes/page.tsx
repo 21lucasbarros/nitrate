@@ -1,11 +1,11 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { Suspense, useRef, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import {
   ArrowLeftIcon,
-  AtIcon,
   CameraIcon,
   CheckIcon,
   CheckCircleIcon,
@@ -26,7 +26,7 @@ import {
 
 import Header from "@/app/components/header";
 import { AvatarCropper } from "@/app/components/avatar-cropper";
-import { CoverPicker } from "@/app/components/cover-picker";
+import { CoverPicker, coverPosition } from "@/app/components/cover-picker";
 import { Avatar } from "@/app/components/ui/avatar";
 import { Modal } from "@/app/components/ui/modal";
 import { SectionHeading } from "@/app/components/ui/section-heading";
@@ -59,42 +59,108 @@ const input =
   "w-full px-3 py-2.5 bg-transparent border border-foreground/15 rounded-md text-sm text-foreground placeholder:text-brand-slate/50 focus:outline-none focus:border-brand-blue focus:ring-1 focus:ring-brand-blue";
 const label = "text-xs uppercase tracking-[0.14em] text-brand-slate";
 
-export default function SettingsPage() {
-  const { status, user } = useAuth();
+const TABS = [
+  { id: "perfil", label: "Perfil" },
+  { id: "conta", label: "Conta" },
+  { id: "privacidade", label: "Privacidade" },
+  { id: "dados", label: "Dados" },
+] as const;
 
+type TabId = (typeof TABS)[number]["id"];
+
+export default function SettingsPage() {
   return (
     <div className="min-h-screen bg-background text-foreground font-sans">
       <Header />
       <main className="pt-24 sm:pt-32 pb-24 px-4 sm:px-6 max-w-[720px] mx-auto">
-        {status !== "authenticated" ? (
-          <div className="py-24 flex justify-center text-brand-slate/40">
-            <CircleNotchIcon size={28} className="animate-spin" />
-          </div>
-        ) : (
-          <>
-            <Link href={`/u/${user.username}`} className="inline-flex items-center gap-1.5 text-sm text-brand-slate hover:text-foreground">
-              <ArrowLeftIcon size={14} /> Voltar ao perfil
-            </Link>
-            <h1 className="mt-4 text-3xl font-semibold tracking-tight">Configurações</h1>
-            {/* no celular o atalho do cabeçalho some, então o painel fica acessível por aqui */}
-            {user.admin && (
-              <Link href="/admin" className="mt-3 inline-flex items-center gap-1.5 text-sm text-brand-orange hover:underline underline-offset-4">
-                <ShieldStarIcon size={14} weight="fill" /> Painel de admin
-              </Link>
-            )}
+        {/* useSearchParams precisa de Suspense para o build estático do Next */}
+        <Suspense fallback={<Loading />}>
+          <Settings />
+        </Suspense>
+      </main>
+    </div>
+  );
+}
 
+function Loading() {
+  return (
+    <div className="py-24 flex justify-center text-brand-slate/40">
+      <CircleNotchIcon size={28} className="animate-spin" />
+    </div>
+  );
+}
+
+function Settings() {
+  const { status, user } = useAuth();
+  const searchParams = useSearchParams();
+  const router = useRouter();
+  const pathname = usePathname();
+
+  // a aba fica na URL: dá para mandar o link direto (ex.: /configuracoes?aba=conta) e o voltar funciona
+  const rawTab = searchParams.get("aba");
+  const tab: TabId = TABS.some((t) => t.id === rawTab) ? (rawTab as TabId) : "perfil";
+  const selectTab = (id: TabId) => router.replace(id === "perfil" ? pathname : `${pathname}?aba=${id}`, { scroll: false });
+
+  if (status !== "authenticated") return <Loading />;
+
+  return (
+    <>
+      <Link href={`/u/${user.username}`} className="inline-flex items-center gap-1.5 text-sm text-brand-slate hover:text-foreground">
+        <ArrowLeftIcon size={14} /> Voltar ao perfil
+      </Link>
+      <div className="mt-4 flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+        <h1 className="text-3xl font-semibold tracking-tight">Configurações</h1>
+        {/* no celular o atalho do cabeçalho some, então o painel fica acessível por aqui */}
+        {user.admin && (
+          <Link href="/admin" className="inline-flex items-center gap-1.5 text-sm text-brand-orange hover:underline underline-offset-4">
+            <ShieldStarIcon size={14} weight="fill" /> Painel de admin
+          </Link>
+        )}
+      </div>
+
+      <div
+        role="tablist"
+        aria-label="Seções das configurações"
+        // a mesma linha das abas do perfil: sombra interna para o sublinhado da aba ficar por cima
+        className="mt-8 flex gap-6 overflow-x-auto [scrollbar-width:none] shadow-[inset_0_-1px_0_rgb(236_237_238/0.1)]"
+      >
+        {TABS.map((t) => (
+          <button
+            key={t.id}
+            role="tab"
+            aria-selected={tab === t.id}
+            onClick={() => selectTab(t.id)}
+            className={`shrink-0 pb-3 text-sm border-b-2 transition-colors ${tab === t.id ? "border-brand-orange text-foreground" : "border-transparent text-brand-slate hover:text-foreground"}`}
+          >
+            {t.label}
+          </button>
+        ))}
+      </div>
+
+      {/* a primeira seção de cada aba fica mais perto das abas que as seguintes entre si */}
+      <div role="tabpanel" className="[&>section:first-child]:mt-8">
+        {tab === "perfil" && (
+          <>
             {/* key: depois de salvar, o formulário recomeça com os dados novos */}
             <ProfileForm key={`${user.name}|${user.username}|${user.bio}|${user.twitter}|${user.instagram}`} user={user} />
             <TasteSection />
+          </>
+        )}
+        {tab === "conta" && (
+          <>
             <EmailSection current={user.email ?? null} pending={user.pendingEmail ?? null} />
             <PasswordSection />
-            <BlockedSection />
+          </>
+        )}
+        {tab === "privacidade" && <BlockedSection />}
+        {tab === "dados" && (
+          <>
             <DataSection />
             <DeleteAccountSection username={user.username} />
           </>
         )}
-      </main>
-    </div>
+      </div>
+    </>
   );
 }
 
@@ -134,23 +200,28 @@ function ProfileForm({ user }: { user: UserProfile }) {
   };
 
   return (
-    <section className="mt-10">
-      <SectionHeading title="Perfil" />
+    <section>
       <form onSubmit={handleSubmit} className="flex flex-col gap-6">
-        <AvatarPicker user={user} previewName={name || user.name} />
-        <CoverSetting user={user} />
-        <label className="flex flex-col gap-2">
-          <span className={label}>Nome</span>
-          <input value={name} onChange={(e) => setName(e.target.value)} maxLength={NAME_MAX} required className={input} />
-        </label>
+        {/* foto e fundo juntos, como o topo do perfil: o fundo em faixa e a foto por cima, no canto */}
+        <div>
+          <CoverSetting user={user} />
+          <AvatarPicker user={user} previewName={name || user.name} />
+        </div>
 
-        <UsernameInput
-          value={username}
-          onChange={setUsername}
-          error={usernameError}
-          status={sameAsMine ? "idle" : usernameStatus}
-          changed={usernameChanged}
-        />
+        <div className="grid sm:grid-cols-2 gap-6">
+          <label className="flex flex-col gap-2 self-start">
+            <span className={label}>Nome</span>
+            <input value={name} onChange={(e) => setName(e.target.value)} maxLength={NAME_MAX} required className={input} />
+          </label>
+
+          <UsernameInput
+            value={username}
+            onChange={setUsername}
+            error={usernameError}
+            status={sameAsMine ? "idle" : usernameStatus}
+            changed={usernameChanged}
+          />
+        </div>
 
         <label className="flex flex-col gap-2">
           <span className="flex justify-between">
@@ -250,41 +321,54 @@ function AvatarPicker({ user, previewName }: { user: UserProfile; previewName: s
   };
 
   return (
-    <div className="flex items-center gap-5">
-      <span className="relative">
-        <Avatar name={previewName} username={user.username} avatar={user.avatar} size="lg" />
-        {busy && (
-          <span className="absolute inset-0 rounded-full bg-background/60 flex items-center justify-center">
-            <CircleNotchIcon size={22} className="animate-spin" />
-          </span>
-        )}
-      </span>
-      <div>
-        <div className="flex items-center gap-3">
+    // sobe por cima da faixa do fundo (CoverSetting), como no topo do perfil
+    <div className="relative -mt-10 sm:-mt-12 px-4 sm:px-6 flex items-end gap-4">
+      <button
+        type="button"
+        onClick={() => inputRef.current?.click()}
+        disabled={busy}
+        aria-label={user.avatar ? "Trocar foto" : "Enviar foto"}
+        className="group relative shrink-0 rounded-full ring-4 ring-background shadow-xl shadow-black/50"
+      >
+        <Avatar name={previewName} username={user.username} avatar={user.avatar} size="xl" />
+        <span
+          className={`absolute inset-0 rounded-full flex items-center justify-center bg-black/55 text-white transition-opacity ${
+            busy ? "opacity-100" : "opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100"
+          }`}
+        >
+          {busy ? <CircleNotchIcon size={24} className="animate-spin" /> : <CameraIcon size={24} />}
+        </span>
+        {/* no celular não tem hover: a câmera fica sempre no canto */}
+        <span className="sm:hidden absolute bottom-0 right-0 w-8 h-8 rounded-full bg-surface-strong ring-2 ring-background flex items-center justify-center">
+          <CameraIcon size={16} />
+        </span>
+      </button>
+      <div className="min-w-0 pb-1">
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
           <button
             type="button"
             onClick={() => inputRef.current?.click()}
             disabled={busy}
-            className="inline-flex items-center gap-2 px-3 py-1.5 rounded-md border border-foreground/15 text-sm hover:bg-surface disabled:opacity-60 transition-colors"
+            className="text-sm font-medium text-foreground hover:text-brand-orange disabled:opacity-60 transition-colors"
           >
-            <CameraIcon size={16} /> {user.avatar ? "Trocar foto" : "Enviar foto"}
+            {user.avatar ? "Trocar foto" : "Enviar foto"}
           </button>
           {user.avatar && (
             <button
               type="button"
               onClick={() => run(removeMyAvatar)}
               disabled={busy}
-              className="inline-flex items-center gap-1.5 text-sm text-brand-slate hover:text-brand-crimson disabled:opacity-60 transition-colors"
+              className="text-sm text-brand-slate hover:text-brand-crimson disabled:opacity-60 transition-colors"
             >
-              <TrashIcon size={15} /> Remover
+              Remover
             </button>
           )}
         </div>
         <input ref={inputRef} type="file" accept="image/jpeg,image/png,image/webp,image/heic" onChange={handleFile} className="hidden" />
         {error ? (
-          <p role="alert" className="mt-1.5 text-xs text-brand-crimson">{error}</p>
+          <p role="alert" className="mt-1 text-xs text-brand-crimson">{error}</p>
         ) : (
-          <p className="mt-1.5 text-xs text-brand-slate/70">JPG ou PNG. Você escolhe o enquadramento antes de salvar.</p>
+          <p className="mt-1 text-xs text-brand-slate/70">JPG ou PNG. Você enquadra antes de salvar.</p>
         )}
       </div>
 
@@ -318,46 +402,56 @@ function CoverSetting({ user }: { user: UserProfile }) {
     }
   };
 
+  // os botões ficam por cima da cena: vidro escuro, como o "Trocar fundo" do perfil
+  const glass =
+    "inline-flex items-center gap-1.5 h-8 px-3 rounded-md bg-background/60 backdrop-blur ring-1 ring-foreground/15 text-xs font-medium text-foreground/90 hover:text-foreground hover:bg-background/80 disabled:opacity-60 transition-colors";
+
   return (
-    <div className="flex flex-col sm:flex-row sm:items-center gap-4 sm:gap-5">
-      <span className="relative w-full sm:w-40 aspect-video shrink-0 overflow-hidden rounded-md bg-surface ring-1 ring-foreground/10">
+    <div className="relative">
+      <div className="relative aspect-[3/1] sm:aspect-[4/1] overflow-hidden rounded-lg bg-surface ring-1 ring-foreground/10">
         {preview ? (
-          <Image src={preview} alt="" fill sizes="(min-width: 640px) 160px, 100vw" className="object-cover" />
+          <>
+            <Image src={preview} alt="" fill sizes="(min-width: 768px) 720px, 100vw" className="object-cover" style={{ objectPosition: coverPosition(user.cover) }} />
+            {/* escurece o pé da cena, onde a foto entra por cima */}
+            <span className="absolute inset-x-0 bottom-0 h-1/2 bg-linear-to-t from-black/60 to-transparent" />
+          </>
         ) : (
-          <ImageIcon size={22} className="absolute inset-0 m-auto text-foreground/25" />
-        )}
-      </span>
-      <div className="min-w-0">
-        <div className="flex flex-wrap items-center gap-3">
           <button
             type="button"
             onClick={() => setOpen(true)}
-            disabled={busy}
-            className="inline-flex items-center gap-2 px-3 py-1.5 rounded-md border border-foreground/15 text-sm hover:bg-surface disabled:opacity-60 transition-colors"
+            className="absolute inset-0 flex flex-col items-center justify-center gap-1.5 border border-dashed border-foreground/15 rounded-lg text-brand-slate hover:text-foreground hover:border-foreground/30 transition-colors"
           >
-            <ImageIcon size={16} /> {user.cover ? "Trocar fundo" : "Escolher fundo"}
+            <ImageIcon size={22} />
+            <span className="text-sm">Escolher uma cena de filme para o fundo</span>
           </button>
-          {user.cover && (
-            <button
-              type="button"
-              onClick={remove}
-              disabled={busy}
-              className="inline-flex items-center gap-1.5 text-sm text-brand-slate hover:text-brand-crimson disabled:opacity-60 transition-colors"
-            >
-              <TrashIcon size={15} /> Remover
+        )}
+        {busy && (
+          <span className="absolute inset-0 flex items-center justify-center bg-background/50">
+            <CircleNotchIcon size={22} className="animate-spin" />
+          </span>
+        )}
+        {user.cover && (
+          <div className="absolute top-3 right-3 flex items-center gap-2">
+            <button type="button" onClick={() => setOpen(true)} disabled={busy} className={glass}>
+              <ImageIcon size={14} /> Trocar fundo
             </button>
-          )}
-        </div>
-        {error ? (
-          <p role="alert" className="mt-1.5 text-xs text-brand-crimson">{error}</p>
-        ) : (
-          <p className="mt-1.5 text-xs text-brand-slate/70">
-            {user.cover
-              ? `Uma cena de ${user.cover.title}${user.cover.year ? ` (${user.cover.year})` : ""}.`
-              : "O fundo do topo do seu perfil. Sem escolher, vale a cena do seu primeiro filme favorito."}
-          </p>
+            <button type="button" onClick={remove} disabled={busy} aria-label="Remover fundo" title="Remover fundo" className={`${glass} px-2 hover:text-brand-crimson`}>
+              <TrashIcon size={14} />
+            </button>
+          </div>
+        )}
+        {user.cover && (
+          <span className="absolute bottom-2.5 right-3 text-[11px] text-white/70">
+            {user.cover.title}{user.cover.year ? ` (${user.cover.year})` : ""}
+          </span>
         )}
       </div>
+      {/* absoluto: não empurra a foto, que sobe por cima da faixa sempre na mesma medida */}
+      {(error || !user.cover) && (
+        <p role={error ? "alert" : undefined} className={`absolute right-0 mt-2 max-w-[60%] text-right text-xs ${error ? "text-brand-crimson" : "hidden sm:block text-brand-slate/70"}`}>
+          {error ?? "Sem escolher, vale a cena do seu primeiro filme favorito."}
+        </p>
+      )}
 
       <CoverPicker
         open={open}
@@ -381,8 +475,8 @@ function UsernameInput({ value, onChange, error, status, changed }: {
   changed: boolean;
 }) {
   return (
-    <label className="flex flex-col gap-2">
-      <span className={`${label} flex items-center gap-1.5`}><AtIcon size={16} /> Nome de usuário</span>
+    <label className="flex flex-col gap-2 self-start">
+      <span className={label}>Nome de usuário</span>
       <div className="flex items-center rounded-md border border-foreground/15 focus-within:border-brand-blue focus-within:ring-1 focus-within:ring-brand-blue">
         <span className="pl-3 text-sm text-brand-slate">@</span>
         <input
