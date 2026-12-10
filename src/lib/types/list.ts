@@ -22,6 +22,8 @@ export interface MovieList {
   commentsCount: number;
   likedByMe: boolean | null; // null para visitantes
   savedByMe: boolean | null;
+  // só na página da lista, para quem tem sessão e não é a dona: os filmes da lista que você já registrou
+  watchedByMe?: number[] | null;
 }
 
 // Espelha ListItemDTO: um filme ou uma série da lista

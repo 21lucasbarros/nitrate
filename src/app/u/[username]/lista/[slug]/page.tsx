@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
@@ -8,6 +8,7 @@ import {
   TelevisionSimpleIcon,
   BookmarkSimpleIcon,
   ChatCircleIcon,
+  CheckCircleIcon,
   CheckIcon,
   CircleNotchIcon,
   HeartIcon,
@@ -26,6 +27,7 @@ import { ListEditor } from "@/app/components/list-editor";
 import { MovieGrid } from "@/app/components/movie-grid";
 import { Avatar } from "@/app/components/ui/avatar";
 import { Modal } from "@/app/components/ui/modal";
+import { ProgressRing } from "@/app/components/ui/progress-ring";
 import { ApiError } from "@/lib/api-client";
 import { useAuth } from "@/lib/auth-context";
 import { useFetch } from "@/lib/hooks/use-fetch";
@@ -34,6 +36,7 @@ import { listCountLabel, listItemInfo, listItems, type ListEngagement, type Movi
 import { seriesHref } from "@/utils/series-link";
 import { monthYear } from "@/utils/format";
 import { posterUrl } from "@/utils/poster";
+import { isMovieUpcoming } from "@/utils/release";
 
 const fetchList = (key: string) => {
   const [username, slug] = key.split("/");
@@ -84,6 +87,9 @@ function ListView({ list, onChange }: { list: MovieList; onChange: (list: MovieL
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const isMine = me?.username === list.owner.username;
+  // quantos filmes da lista você viu: o backend só manda para quem não é a dona
+  const watched = useMemo(() => (list.watchedByMe && !isMine ? new Set(list.watchedByMe) : null), [list.watchedByMe, isMine]);
+  const progress = watched ? watchedProgress(list, watched) : null;
 
   const remove = async () => {
     setDeleting(true);
@@ -126,6 +132,12 @@ function ListView({ list, onChange }: { list: MovieList; onChange: (list: MovieL
             <span>{listCountLabel(list)}</span>
             <span aria-hidden="true">·</span>
             <span>atualizada em {monthYear(list.updatedAt)}</span>
+            {progress && (
+              <>
+                <span aria-hidden="true">·</span>
+                <WatchedProgress {...progress} />
+              </>
+            )}
           </div>
 
           {list.description && (
@@ -166,7 +178,7 @@ function ListView({ list, onChange }: { list: MovieList; onChange: (list: MovieL
               showTitles
               items={listItems(list).map((item) =>
                 item.kind === "MOVIE"
-                  ? { movie: item.movie }
+                  ? { movie: item.movie, watched: watched?.has(item.movie.id) }
                   : {
                       // série: o pôster leva à página dela, com o selo para não passar por filme
                       movie: { id: `series-${item.series.id}`, title: item.series.name, posterPath: item.series.posterPath, releaseYear: item.series.firstAirYear },
@@ -228,6 +240,29 @@ function ListView({ list, onChange }: { list: MovieList; onChange: (list: MovieL
         </>
       )}
     </>
+  );
+}
+
+/**
+ * Quantos filmes da lista você viu. Séries ficam de fora e só contam os já lançados (filme que
+ * ainda não estreou não dá para ter visto); sem nenhum filme lançado, não mostra nada.
+ */
+function watchedProgress(list: MovieList, watched: Set<number>): { watched: number; total: number } | null {
+  const released = listItems(list).flatMap((item) => (item.kind === "MOVIE" && !isMovieUpcoming(item.movie) ? [item.movie.id] : []));
+  if (released.length === 0) return null;
+  return { watched: released.filter((id) => watched.has(id)).length, total: released.length };
+}
+
+function WatchedProgress({ watched, total }: { watched: number; total: number }) {
+  const complete = watched >= total;
+  return (
+    <span
+      title={complete ? `Você viu todos os ${total} filmes desta lista` : `Você viu ${watched} dos ${total} filmes desta lista`}
+      className="inline-flex items-center gap-1.5"
+    >
+      {complete ? <CheckCircleIcon size={16} weight="fill" className="text-brand-emerald" /> : <ProgressRing value={watched / total} size={15} />}
+      <span className="tabular-nums">{complete ? `você viu ${total === 1 ? "o filme" : `todos os ${total}`}` : `você viu ${watched} de ${total}`}</span>
+    </span>
   );
 }
 

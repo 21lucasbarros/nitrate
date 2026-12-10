@@ -8,6 +8,7 @@ import { CircleNotchIcon, CrownIcon, EyeSlashIcon, StarIcon, TrophyIcon } from "
 import Header from "@/app/components/header";
 import { MovieGrid } from "@/app/components/movie-grid";
 import { PersonPhoto } from "@/app/components/ui/person-photo";
+import { ProgressRing } from "@/app/components/ui/progress-ring";
 import { formatScore } from "@/app/components/ui/rating-meter";
 import { ApiError } from "@/lib/api-client";
 import { useAuth } from "@/lib/auth-context";
@@ -186,10 +187,10 @@ interface Stat {
   title?: string;
 }
 
-/** números da carreira no topo: filmes e a média dos filmes no Nitrate */
+/** números da carreira no topo: filmes e a média dos filmes no Nitrate (documentários e clipes ficam de fora, como no progresso) */
 function careerStats(person: PersonDetail): Stat[] {
   const unique = new Map<number, PersonCredit>();
-  for (const credit of [...person.directed, ...person.acted]) unique.set(credit.tmdbId, credit);
+  for (const credit of [...person.directed, ...person.acted]) if (!credit.documentary) unique.set(credit.tmdbId, credit);
   const credits = [...unique.values()];
   const rated = credits.filter((c) => c.nitrateRating !== null);
 
@@ -236,27 +237,6 @@ function progressStat(progress: PersonProgress, username: string | null): Stat {
         : `Você viu todos os ${total} filmes já lançados`
       : `Você viu ${watched} dos ${total} filmes já lançados`,
   };
-}
-
-function ProgressRing({ value }: { value: number }) {
-  const radius = 7;
-  const circumference = 2 * Math.PI * radius;
-  return (
-    <svg width={18} height={18} viewBox="0 0 18 18" aria-hidden="true" className="-rotate-90">
-      <circle cx={9} cy={9} r={radius} fill="none" strokeWidth={2.5} className="stroke-foreground/15" />
-      <circle
-        cx={9}
-        cy={9}
-        r={radius}
-        fill="none"
-        strokeWidth={2.5}
-        strokeLinecap="round"
-        strokeDasharray={circumference}
-        strokeDashoffset={circumference * (1 - value)}
-        className="stroke-brand-orange"
-      />
-    </svg>
-  );
 }
 
 const round1 = (value: number) => Math.round(value * 10) / 10;
