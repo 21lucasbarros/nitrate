@@ -8,7 +8,6 @@ import type { SeriesReview } from "@/types/series";
 import { useFetch } from "@/lib/hooks/use-fetch";
 import { getMyFeed, getMyRecommendations, getUserWatchlist } from "@/lib/services/user-service";
 import { getRecentReviews } from "@/lib/services/review-service";
-import { getCatalog } from "@/lib/services/movie-service";
 import { getMySeriesFeed, getRecentSeriesReviews, getUserSeriesWatchlist } from "@/lib/services/series-service";
 import { getFriendsLists, getOfficialLists, getPopularLists } from "@/lib/services/list-service";
 import { getMyRetrospectiveMonths } from "@/lib/services/retrospective-service";
@@ -19,6 +18,7 @@ import type { MovieList } from "@/lib/types/list";
 import type { WatchlistItem } from "@/lib/types/review";
 import type { SeriesWatchlistItem } from "@/types/series";
 import { MovieGrid, type MovieGridItem } from "./movie-grid";
+import { DiscoverSection } from "./discover-section";
 import { Recommendations } from "./recommendations";
 import { WhatToWatchButton } from "./what-to-watch";
 import { ActivityPoster, type ActivityEntry } from "./activity-poster";
@@ -42,9 +42,6 @@ const fetchFeed = () => getMyFeed(FEED_LIMIT);
 const fetchSeriesRecent = cachedFetcher(() => getRecentSeriesReviews(RECENT_LIMIT), 5 * 60 * 1000);
 const fetchSeriesFeed = () => getMySeriesFeed(FEED_LIMIT);
 const fetchRetroMonths = () => getMyRetrospectiveMonths();
-// "Descubra algo novo": uma página do catálogo basta (antes vinha o acervo inteiro)
-const DISCOVER_POOL = 30;
-const fetchMovies = () => getCatalog(0, DISCOVER_POOL);
 const fetchRecommendations = () => getMyRecommendations();
 // as listas mais curtidas mudam devagar
 const POPULAR_LISTS = 3;
@@ -69,7 +66,6 @@ export default function UserHome({ user }: { user: UserProfile }) {
   const seriesFeed = useFetch(followsSomeone ? `${user.username}:${user.followingCount}` : null, fetchSeriesFeed);
   const seriesCommunity = useFetch(followsSomeone ? null : "recent", fetchSeriesRecent);
   const seriesActivity = followsSomeone ? seriesFeed : seriesCommunity;
-  const movies = useFetch("all", fetchMovies);
   // a chave inclui a contagem de filmes: registrar um filme novo refaz as recomendações
   const recommendations = useFetch(`${user.username}:${user.filmsCount}`, fetchRecommendations);
   const retroMonths = useFetch(user.username, fetchRetroMonths);
@@ -89,7 +85,7 @@ export default function UserHome({ user }: { user: UserProfile }) {
   const showYear = (month === 11 || month === 0) && !!retroMonths.data?.some((m) => m.startsWith(`${retroYear}-`));
 
   const watchlistIds = new Set(watchlist.data?.map((item) => item.movie.id));
-  const discover = (movies.data?.items ?? []).filter((movie) => !watchlistIds.has(movie.id)).slice(0, 12);
+  const recommendedIds = recommendations.data?.map((r) => r.movieId) ?? [];
   const recentWritten = (activity.data ?? []).filter((r) => r.text && !r.spoiler).slice(0, RECENT_TEXTS);
   // se as séries falharem, a fileira sai só com os filmes em vez de ficar carregando
   const seriesReady = seriesActivity.data !== undefined || seriesActivity.error !== undefined;
@@ -242,10 +238,14 @@ export default function UserHome({ user }: { user: UserProfile }) {
       )}
 
 
-      <section className="mt-12">
-        <SectionHeading title="Descubra algo novo" href="/movies" linkLabel="Mais" />
-        {movies.loading ? <GridSkeleton /> : <MovieGrid variant="compact" items={discover.map((movie) => ({ movie }))} />}
-      </section>
+      <DiscoverSection
+        userKey={`${user.username}:${user.filmsCount}`}
+        excludeIds={recommendedIds}
+        watchlistIds={watchlistIds}
+        onAddedToWatchlist={(item) =>
+          watchlist.setData((prev) => [item, ...(prev ?? []).filter((w) => w.movie.id !== item.movie.id)])
+        }
+      />
     </main>
   );
 }

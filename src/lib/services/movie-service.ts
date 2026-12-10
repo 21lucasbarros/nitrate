@@ -3,6 +3,20 @@ import type { Page } from "../types/page";
 import type { MovieBackdrops } from "../types/user";
 import { getMovieBackdrops } from "./user-service";
 import type { Movie, MovieSearchResult } from "@/types/movie";
+import type { DiscoveryResponse, DiscoveryTab } from "@/types/discovery";
+
+/** curadoria viva da seção "Descubra algo novo" (TMDB + Trakt/RT + comunidade Nitrate) */
+export function getDiscoverMovies(
+  { tab = "all", seed = 0, excludeIds = [] }: { tab?: DiscoveryTab; seed?: number; excludeIds?: number[] } = {},
+): Promise<DiscoveryResponse> {
+  const params = new URLSearchParams();
+  params.set("tab", tab);
+  if (seed > 0) params.set("seed", String(seed));
+  for (const id of excludeIds) {
+    params.append("excludeIds", String(id));
+  }
+  return apiFetch<DiscoveryResponse>(`/movies/discover?${params}`);
+}
 
 /** o catálogo em páginas (page começa em 0); sem filtros, na ordem em que os filmes entraram no Nitrate */
 export function getCatalog(page: number, size: number, filters?: URLSearchParams): Promise<Page<Movie>> {
