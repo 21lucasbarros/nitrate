@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { OPEN_GRAPH_BASE } from "@/lib/brand";
-import { notFound } from "next/navigation";
+import { notFound, permanentRedirect } from "next/navigation";
 import { describe, fetchPublicOrNotFound } from "@/lib/seo";
 import type { Franchise } from "@/types/franchise";
 import { franchiseHref } from "@/utils/franchise-link";
@@ -43,6 +43,9 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 
 export default async function FranchiseLayout({ children, params }: Props & { children: React.ReactNode }) {
   // espera a franquia antes de começar a resposta, para o 404 sair como status (com o envio já começado, fica 200)
-  await getFranchise((await params).slug);
+  const { slug } = await params;
+  const franchise = await getFranchise(slug);
+  // a coleção juntada a outra (Prometheus, Alien: Romulus) responde com a principal: vai para o endereço dela
+  if (franchise && franchise.slug !== slug) permanentRedirect(franchiseHref(franchise));
   return children;
 }

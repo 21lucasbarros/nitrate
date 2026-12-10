@@ -16,7 +16,7 @@ import { ApiError } from "@/lib/api-client";
 import { useAuth } from "@/lib/auth-context";
 import { useFetch } from "@/lib/hooks/use-fetch";
 import { getFranchise, getFranchiseProgress } from "@/lib/services/franchise-service";
-import type { Franchise, FranchiseEra, FranchiseFilm, FranchiseProgress } from "@/types/franchise";
+import type { Franchise, FranchiseEra, FranchiseFilm, FranchiseProgress, FranchiseSeries } from "@/types/franchise";
 import { todayIso } from "@/utils/format";
 import { movieHref } from "@/utils/movie-link";
 import { seriesHref } from "@/utils/series-link";
@@ -58,6 +58,8 @@ export default function FranchisePage() {
 
 const isUpcoming = (film: FranchiseFilm, today: string) => !film.releaseDate || film.releaseDate > today;
 
+type Order = "release" | "story";
+
 function FranchiseView({ franchise, progress, signedOut }: {
   franchise: Franchise;
   progress: FranchiseProgress | null;
@@ -69,11 +71,18 @@ function FranchiseView({ franchise, progress, signedOut }: {
   const seenSeries = useMemo(() => new Set(progress?.watchedSeriesTmdbIds ?? []), [progress]);
   const series = franchise.series ?? [];
   const eras = franchise.eras ?? [];
+  const chronology = franchise.chronology ?? [];
+  const [order, setOrder] = useState<Order>("release");
+  const story = order === "story" && chronology.length > 0;
   // os da série oficial: só eles são numerados e contam no progresso
   const official = films.filter((f) => !f.unofficial);
   const released = official.filter((f) => !isUpcoming(f, today));
+  // na ordem da história, o próximo segue a linha do tempo
+  const watchOrder = story
+    ? chronology.flatMap((c) => (c.type === "MOVIE" ? released.filter((f) => f.tmdbId === c.tmdbId) : []))
+    : released;
   // o primeiro já lançado que você ainda não viu
-  const next = progress ? released.find((f) => !seen.has(f.tmdbId)) : undefined;
+  const next = progress ? watchOrder.find((f) => !seen.has(f.tmdbId)) : undefined;
 
   const years = films.map((f) => f.releaseYear).filter((y): y is number => y !== null);
   const span = years.length === 0 ? null : years[0] === years.at(-1) ? `${years[0]}` : `${years[0]}–${years.at(-1)}`;
@@ -103,6 +112,28 @@ function FranchiseView({ franchise, progress, signedOut }: {
       </span>
     ),
   });
+
+  const seriesItem = (show: FranchiseSeries, label?: string): MovieGridItem => ({
+    movie: { id: show.id ?? `tmdb-tv-${show.tmdbId}`, title: show.name, posterPath: show.posterPath, releaseYear: show.firstAirYear },
+    href: seriesHref(show),
+    watched: seenSeries.has(show.tmdbId),
+    subtitle: (label || show.nitrateRating !== null) && (
+      <span className="inline-flex items-center gap-2">
+        {label && <span>{label}</span>}
+        {show.nitrateRating !== null && (
+          <span className="inline-flex items-center gap-0.5 text-foreground/70" title={`${show.nitrateRatings} ${show.nitrateRatings === 1 ? "nota" : "notas"} no Nitrate`}>
+            <StarIcon size={10} weight="fill" className="text-brand-orange" />
+            {formatScore(Math.round(show.nitrateRating * 10) / 10)}
+          </span>
+        )}
+      </span>
+    ),
+  });
+
+  // na ordem da história as séries entram na linha do tempo; as que ficam de fora (antologias, Legends) seguem à parte
+  const inStory = (type: "MOVIE" | "SERIES", tmdbId: number) => chronology.some((c) => c.type === type && c.tmdbId === tmdbId);
+  const filmsOutside = story ? films.filter((f) => !inStory("MOVIE", f.tmdbId)) : [];
+  const seriesOutside = story ? series.filter((s) => !inStory("SERIES", s.tmdbId)) : series;
 
   return (
     <>
@@ -139,7 +170,16 @@ function FranchiseView({ franchise, progress, signedOut }: {
           </div>
         </div>
 
-        {eras.length > 0 ? (
+        {chronology.length > 0 && (
+          <div className="mt-12 flex gap-2 overflow-x-auto -mx-6 px-6 md:mx-0 md:px-0 [scrollbar-width:none]">
+            <EraChip label="Ordem de lançamento" active={!story} onClick={() => setOrder("release")} />
+            <EraChip label="Ordem da história" active={story} onClick={() => setOrder("story")} />
+          </div>
+        )}
+
+        {story ? (
+          <StoryOrder franchise={franchise} filmItem={filmItem} seriesItem={seriesItem} />
+        ) : eras.length > 0 ? (
           <EraSections
             franchise={franchise}
             eras={eras}
@@ -149,29 +189,22 @@ function FranchiseView({ franchise, progress, signedOut }: {
             filmItem={filmItem}
           />
         ) : (
-          <div className="mt-12">
+          <div className={chronology.length > 0 ? "mt-8" : "mt-12"}>
             <MovieGrid showTitles variant="five" items={films.map(filmItem)} />
           </div>
         )}
 
         {/* as séries não contam no progresso: ficam à parte, depois dos filmes */}
-        {series.length > 0 && (
+        {filmsOutside.length + seriesOutside.length > 0 && (
           <section className="mt-16">
-            <SectionHeading title="Séries" count={series.length} />
+            <SectionHeading
+              title={story ? "Fora da linha do tempo" : "Séries"}
+              count={filmsOutside.length + seriesOutside.length}
+            />
             <MovieGrid
               showTitles
               variant="five"
-              items={series.map((show) => ({
-                movie: { id: show.id ?? `tmdb-tv-${show.tmdbId}`, title: show.name, posterPath: show.posterPath, releaseYear: show.firstAirYear },
-                href: seriesHref(show),
-                watched: seenSeries.has(show.tmdbId),
-                subtitle: show.nitrateRating !== null && (
-                  <span className="inline-flex items-center gap-0.5 text-foreground/70" title={`${show.nitrateRatings} ${show.nitrateRatings === 1 ? "nota" : "notas"} no Nitrate`}>
-                    <StarIcon size={10} weight="fill" className="text-brand-orange" />
-                    {formatScore(Math.round(show.nitrateRating * 10) / 10)}
-                  </span>
-                ),
-              }))}
+              items={[...filmsOutside.map(filmItem), ...seriesOutside.map((show) => seriesItem(show, story ? "Série" : undefined))]}
             />
           </section>
         )}
@@ -228,6 +261,30 @@ function ProgressPanel({ franchise, progress, seen, next, today }: {
 }
 
 type FilmItem = (film: FranchiseFilm) => MovieGridItem;
+
+/** os filmes e as séries na ordem em que a história acontece, numa grade só */
+function StoryOrder({ franchise, filmItem, seriesItem }: {
+  franchise: Franchise;
+  filmItem: FilmItem;
+  seriesItem: (show: FranchiseSeries, label?: string) => MovieGridItem;
+}) {
+  const films = new Map(franchise.films.map((f) => [f.tmdbId, f]));
+  const series = new Map((franchise.series ?? []).map((s) => [s.tmdbId, s]));
+  const items = (franchise.chronology ?? []).flatMap((c) => {
+    if (c.type === "MOVIE") {
+      const film = films.get(c.tmdbId);
+      return film ? [filmItem(film)] : [];
+    }
+    const show = series.get(c.tmdbId);
+    return show ? [seriesItem(show, "Série")] : [];
+  });
+
+  return (
+    <div className="mt-8">
+      <MovieGrid showTitles variant="five" items={items} />
+    </div>
+  );
+}
 
 /** a franquia dividida pelo ator do protagonista (007): atalhos por era e um bloco para cada uma */
 function EraSections({ franchise, eras, seen, today, progress, filmItem }: {

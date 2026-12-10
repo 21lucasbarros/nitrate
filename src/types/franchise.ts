@@ -37,6 +37,13 @@ export interface Franchise {
   films: FranchiseFilm[];
   series?: FranchiseSeries[]; // em ordem de estreia; não contam no progresso (o backend antigo não manda)
   eras?: FranchiseEra[]; // pelo ator do protagonista, quando ele muda (007); vazio nas outras
+  chronology?: FranchiseChronology[]; // a ordem da história, quando é outra (Alien, Star Wars); vazia nas outras
+}
+
+// um título na ordem da história: um dos `films` ou uma das `series`, pelo id do TMDB
+export interface FranchiseChronology {
+  type: "MOVIE" | "SERIES";
+  tmdbId: number;
 }
 
 // os filmes de um ator no papel; `actorTmdbId` nulo junta os sem o personagem no elenco (o próximo, sem ator)

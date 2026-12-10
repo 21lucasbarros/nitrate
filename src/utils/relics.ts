@@ -79,8 +79,21 @@ const GOING_THE_DISTANCE: Omit<Relic, "image"> = {
   tone: "rose",
 };
 
-// pelo id da coleção no TMDB (não pelo endereço, que sai do nome e pode mudar)
+// pelo id da coleção no TMDB (não pelo endereço, que sai do nome e pode mudar). O MCU e o DCU não
+// têm coleção no TMDB: usam os ids da franquia montada no backend (ver FranchiseService.MONTADAS)
 const RELICS: Record<number, FranchiseRelics> = {
+  9000000001: {
+    main: { name: "Eu Sou o Homem de Ferro", description: "A frase que fecha a Saga do Infinito e abre o resto.", icon: RobotIcon, tone: "rose" },
+  },
+  9000000002: {
+    main: { name: "Olhe para Cima", description: "A esperança do novo universo, do Comando das Criaturas ao Homem do Amanhã.", icon: StarFourIcon, tone: "sky" },
+  },
+  399: {
+    main: { name: "Se Sangra, Podemos Caçá-lo", description: "A regra do Predador diante de uma presa nova.", icon: CrosshairIcon, tone: "emerald" },
+  },
+  9485: {
+    main: { name: "Pela Família", description: "A frase que virou o lema da saga desde o primeiro filme.", icon: SpeedometerIcon, tone: "orange" },
+  },
   // ficção científica
   726871: {
     main: { name: "Kwisatz Haderach", image: { path: "/o869RihWTdTyBcEZBjz0izvEsVf.jpg", alt: "o verme da areia, Duna: Parte Dois" }, description: "A profecia dos Fremen e o destino de Paul Atreides.", icon: EyeIcon, tone: "orange" },
