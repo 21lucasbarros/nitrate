@@ -6,41 +6,54 @@ import { MovieGrid, type MovieGridItem } from "@/app/components/movie-grid";
 import { SearchInput } from "@/app/components/ui/search-input";
 import { SectionHeading } from "@/app/components/ui/section-heading";
 import { cachedFetcher } from "@/lib/cache";
+import { useDebouncedValue } from "@/lib/hooks/use-debounced-value";
 import { useFetch } from "@/lib/hooks/use-fetch";
-import { getFranchiseCatalog } from "@/lib/services/franchise-service";
+import { getFranchiseCatalog, searchFranchises } from "@/lib/services/franchise-service";
 import {
   FRANCHISE_CATEGORIES,
   franchiseYears,
-  type FranchiseCatalogItem,
   type FranchiseCategory,
+  type FranchiseSummary,
 } from "@/types/franchise";
 import { franchiseHref } from "@/utils/franchise-link";
 
 // o catálogo muda com o código do backend: uma busca por visita basta
 const fetchCatalog = cachedFetcher(() => getFranchiseCatalog(), 30 * 60 * 1000);
 
-// sem acento nem caixa, para "pokemon" achar Pokémon
-const fold = (text: string) => text.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
+const MIN_QUERY = 2;
+const DEBOUNCE_MS = 300;
+const SEARCH_LIMIT = 20;
+
+function fetchFranchiseSearch(key: string): Promise<FranchiseSummary[]> {
+  const sep = key.indexOf("|");
+  const category = key.slice(0, sep) as FranchiseCategory | "";
+  const query = key.slice(sep + 1);
+  return searchFranchises(query, { limit: SEARCH_LIMIT, category: category || null });
+}
 
 export default function FranchisesPage() {
   const catalog = useFetch("catalog", fetchCatalog);
   const [category, setCategory] = useState<FranchiseCategory | null>(null);
   const [query, setQuery] = useState("");
 
-  // as sagas ficam dentro das franquias delas (a trilogia de Nolan, na página de Batman); "thor" acha o MCU pelo apelido
-  const visible = useMemo(() => {
-    const q = fold(query.trim());
-    return (catalog.data ?? []).filter(
-      (f) => f.type !== "SAGA" && (!q || [f.name, f.originalName, ...(f.aliases ?? [])].some((n) => fold(n).includes(q))),
-    );
-  }, [catalog.data, query]);
-  const sections = FRANCHISE_CATEGORIES.filter((c) => category === null || c.value === category)
-    .map((c) => ({
-      ...c,
-      // os universos abrem a seção
-      items: visible.filter((f) => f.category === c.value).sort((a, b) => Number(b.type === "UNIVERSO") - Number(a.type === "UNIVERSO")),
-    }))
-    .filter((s) => s.items.length > 0);
+  const typed = query.trim();
+  const debounced = useDebouncedValue(typed, DEBOUNCE_MS);
+  const searching = typed.length >= MIN_QUERY;
+  const searchKey = searching && debounced.length >= MIN_QUERY ? `${category ?? ""}|${debounced}` : null;
+  const searchResults = useFetch(searchKey, fetchFranchiseSearch);
+  const searchPending = searching && (debounced !== typed || searchResults.loading);
+
+  // no catálogo completo (sem busca), as sagas ficam dentro das franquias delas (a trilogia de Nolan, na página de Batman)
+  const sections = useMemo(() => {
+    const visible = (catalog.data ?? []).filter((f) => f.type !== "SAGA");
+    return FRANCHISE_CATEGORIES.filter((c) => category === null || c.value === category)
+      .map((c) => ({
+        ...c,
+        // os universos abrem a seção
+        items: visible.filter((f) => f.category === c.value).sort((a, b) => Number(b.type === "UNIVERSO") - Number(a.type === "UNIVERSO")),
+      }))
+      .filter((s) => s.items.length > 0);
+  }, [catalog.data, category]);
 
   return (
     <div className="min-h-screen bg-background text-foreground font-sans">
@@ -61,15 +74,32 @@ export default function FranchisesPage() {
               <CategoryChip key={c.value} label={c.label} active={category === c.value} onClick={() => setCategory(c.value)} />
             ))}
           </div>
-          <SearchInput value={query} onChange={setQuery} label="Buscar franquia" className="w-full lg:w-72 shrink-0" />
+          <SearchInput
+            value={query}
+            onChange={setQuery}
+            pending={searchPending}
+            label="Buscar franquia"
+            className="w-full lg:w-72 shrink-0"
+          />
         </div>
 
-        {catalog.error && !catalog.data ? (
+        {searching ? (
+          searchResults.error && !searchResults.data ? (
+            <p className="text-red-500">Não foi possível buscar franquias agora.</p>
+          ) : searchPending && !searchResults.data ? (
+            <p className="text-brand-slate/50">Buscando franquias…</p>
+          ) : (searchResults.data ?? []).length === 0 ? (
+            <p className="py-12 text-center text-brand-slate">Nenhuma franquia com “{debounced}”.</p>
+          ) : (
+            <section>
+              <SectionHeading title="Resultados" count={searchResults.data!.length} />
+              <MovieGrid showTitles items={searchResults.data!.map(franchiseItem)} />
+            </section>
+          )
+        ) : catalog.error && !catalog.data ? (
           <p className="text-red-500">Não foi possível carregar as franquias.</p>
         ) : !catalog.data ? (
           <p className="text-brand-slate/50">Carregando franquias…</p>
-        ) : sections.length === 0 ? (
-          <p className="py-12 text-center text-brand-slate">Nenhuma franquia com “{query.trim()}”.</p>
         ) : (
           <div className="flex flex-col gap-14">
             {sections.map((s) => (
@@ -85,12 +115,18 @@ export default function FranchisesPage() {
   );
 }
 
-function franchiseItem(franchise: FranchiseCatalogItem): MovieGridItem {
+function franchiseItem(franchise: FranchiseSummary): MovieGridItem {
   const films = franchise.films === null ? null : `${franchise.films} ${franchise.films === 1 ? "filme" : "filmes"}`;
+  const badge =
+    franchise.type === "UNIVERSO" ? (
+      <span className="text-brand-orange">Universo</span>
+    ) : franchise.type === "SAGA" ? (
+      <span className="text-brand-slate">Saga</span>
+    ) : undefined;
   return {
     movie: { id: franchise.slug, title: franchise.name, posterPath: franchise.posterPath },
     href: franchiseHref(franchise),
-    badge: franchise.type === "UNIVERSO" ? <span className="text-brand-orange">Universo</span> : undefined,
+    badge,
     subtitle: <span>{[films, franchiseYears(franchise.firstYear, franchise.lastYear)].filter(Boolean).join(" · ")}</span>,
   };
 }

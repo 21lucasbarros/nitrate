@@ -35,7 +35,7 @@ const MIN_QUERY = 2;
 // em "Tudo", uma fileira de cada; as abas mostram tudo
 const ROW = { titles: 8, people: 6, users: 3 };
 
-type Tab = "tudo" | "filmes" | "series" | "pessoas" | "perfis";
+type Tab = "tudo" | "franquias" | "filmes" | "series" | "pessoas" | "generos" | "perfis";
 
 export default function SearchPage() {
   // useSearchParams precisa de Suspense para o build estático do Next
@@ -131,12 +131,21 @@ function Search({ query }: { query: string }) {
                 <Tabs
                   active={tab}
                   onChange={setTab}
-                  counts={{ filmes: movieList.length, series: seriesList.length, pessoas: peopleList.length, perfis: userList.length }}
+                  counts={{
+                    franquias: franchiseList.length,
+                    filmes: movieList.length,
+                    series: seriesList.length,
+                    pessoas: peopleList.length,
+                    generos: genreList.length,
+                    perfis: userList.length,
+                  }}
                 />
                 {tab === "tudo" && <AllResults groups={groups} users={userList} onShowAll={setTab} />}
+                {tab === "franquias" && <FranchiseList franchises={franchiseList} />}
                 {tab === "filmes" && <MovieGrid showTitles items={movieList.map(movieItem)} />}
                 {tab === "series" && <MovieGrid showTitles items={seriesList.map(seriesItem)} />}
                 {tab === "pessoas" && <PeopleGrid people={peopleList} />}
+                {tab === "generos" && <GenreList genres={genreList} />}
                 {tab === "perfis" && <UserList users={userList} />}
               </>
             )}
@@ -156,9 +165,11 @@ function summary(parts: [number, string, string][]) {
 }
 
 const TAB_LABELS: Record<Exclude<Tab, "tudo">, string> = {
+  franquias: "Franquias",
   filmes: "Filmes",
   series: "Séries",
   pessoas: "Pessoas",
+  generos: "Gêneros",
   perfis: "Perfis",
 };
 

@@ -1,9 +1,19 @@
 import { apiFetch } from "../api-client";
-import type { Franchise, FranchiseCatalogItem, FranchiseProgress } from "@/types/franchise";
+import type { Franchise, FranchiseCatalogItem, FranchiseCategory, FranchiseProgress, FranchiseSummary } from "@/types/franchise";
 
 /** o catálogo: as franquias conhecidas, com a ficha e de que franquia cada uma é parte */
 export function getFranchiseCatalog(): Promise<FranchiseCatalogItem[]> {
   return apiFetch<FranchiseCatalogItem[]>("/franchises");
+}
+
+/** busca franquias no backend: sem acentos, tolerante a erros, nomes originais, apelidos e ordenação por relevância */
+export function searchFranchises(
+  query: string,
+  { limit = 20, category }: { limit?: number; category?: FranchiseCategory | null } = {},
+): Promise<FranchiseSummary[]> {
+  const params = new URLSearchParams({ q: query.normalize("NFC"), limit: String(limit) });
+  if (category) params.set("category", category);
+  return apiFetch<FranchiseSummary[]>(`/franchises/search?${params}`);
 }
 
 /** a franquia ("toy-story") com todos os filmes da saga */
