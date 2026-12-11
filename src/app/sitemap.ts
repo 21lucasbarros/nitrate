@@ -1,4 +1,5 @@
 import type { MetadataRoute } from "next";
+import { unstable_cache } from "next/cache";
 import { SITE_URL } from "@/lib/brand";
 import { getOfficialLists, getPopularLists, getUserLists } from "@/lib/services/list-service";
 import { getFranchiseCatalog } from "@/lib/services/franchise-service";
@@ -13,19 +14,38 @@ import { franchiseHref } from "@/utils/franchise-link";
 import { filmHref } from "@/utils/movie-link";
 import { seriesHref } from "@/utils/series-link";
 
-// remontado uma vez por dia, com os filmes, as séries e as listas que entraram no acervo
-export const revalidate = 86400;
+// fora do build: montar o sitemap são centenas de pedidos à API e passava do limite de 60s por
+// página do next build. Ele é montado no primeiro acesso e fica em cache por um dia (ver sitemap())
+export const dynamic = "force-dynamic";
 
+const ONE_DAY = 86400;
 const PAGE_SIZE = 60; // o máximo que os catálogos devolvem por página
 const MAX_PAGES = 200; // trava de segurança: 12 mil filmes (e 12 mil séries)
 const MAX_LIST_OWNERS = 300; // trava de segurança: perfis consultados atrás de listas públicas
+const CONCURRENCY = 8; // pedidos simultâneos à API, para não derrubá-la montando o sitemap
+
+/** Como Promise.all(items.map(fn)), mas com no máximo CONCURRENCY pedidos em andamento. */
+async function mapLimited<T, R>(items: T[], fn: (item: T) => Promise<R>): Promise<R[]> {
+  const results = new Array<R>(items.length);
+  let next = 0;
+  const worker = async () => {
+    while (next < items.length) {
+      const i = next++;
+      results[i] = await fn(items[i]);
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(CONCURRENCY, items.length) }, worker));
+  return results;
+}
 
 /** Todas as páginas de um catálogo (page começa em 0); sem a API, devolve vazio e o sitemap segue sem ele. */
 async function allPages<T>(fetchPage: (page: number) => Promise<Page<T>>): Promise<T[]> {
   try {
     const first = await fetchPage(0);
     const pages = Math.min(first.totalPages, MAX_PAGES);
-    const rest = await Promise.all(Array.from({ length: pages - 1 }, (_, i) => fetchPage(i + 1).then((page) => page.items)));
+    const rest = await mapLimited(Array.from({ length: pages - 1 }, (_, i) => i + 1), (page) =>
+      fetchPage(page).then((result) => result.items),
+    );
     return [...first.items, ...rest.flat()];
   } catch {
     return [];
@@ -48,13 +68,13 @@ async function publicLists(): Promise<MovieList[]> {
 
   const seeds = new Set([...official, ...popular].map((list) => list.owner.username));
   for (const review of [...reviews, ...seriesReviews]) seeds.add(review.user.username);
-  const neighbors = await Promise.all(
-    [...seeds].flatMap((username) => [ignore(getFollowers(username)), ignore(getFollowing(username))]),
+  const neighbors = await mapLimited([...seeds], (username) =>
+    Promise.all([ignore(getFollowers(username)), ignore(getFollowing(username))]),
   );
   const owners = new Set(seeds);
-  for (const user of neighbors.flat()) owners.add(user.username);
+  for (const user of neighbors.flat(2)) owners.add(user.username);
 
-  const userLists = await Promise.all([...owners].slice(0, MAX_LIST_OWNERS).map((username) => ignore(getUserLists(username))));
+  const userLists = await mapLimited([...owners].slice(0, MAX_LIST_OWNERS), (username) => ignore(getUserLists(username)));
 
   const byId = new Map<number, MovieList>();
   for (const list of [...official, ...popular, ...userLists.flat()]) {
@@ -64,23 +84,39 @@ async function publicLists(): Promise<MovieList[]> {
   return [...byId.values()];
 }
 
-export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
-  const pages: MetadataRoute.Sitemap = [
-    { url: SITE_URL, changeFrequency: "daily", priority: 1 },
-    { url: `${SITE_URL}/movies`, changeFrequency: "daily", priority: 0.8 },
-    { url: `${SITE_URL}/series`, changeFrequency: "daily", priority: 0.7 },
-    { url: `${SITE_URL}/franquias`, changeFrequency: "weekly", priority: 0.7 },
-    { url: `${SITE_URL}/termos`, changeFrequency: "yearly", priority: 0.2 },
-    { url: `${SITE_URL}/privacidade`, changeFrequency: "yearly", priority: 0.2 },
-  ];
+/**
+ * Remontado uma vez por dia, com os filmes, as séries e as listas que entraram no acervo. Vencido o
+ * dia, o próximo acesso ainda recebe o sitemap antigo e um novo é montado em segundo plano.
+ */
+const cachedSitemap = unstable_cache(buildSitemap, ["sitemap"], { revalidate: ONE_DAY });
 
-  // sem a API (ex.: fora do ar), o sitemap sai só com as páginas fixas
+const STATIC_PAGES: MetadataRoute.Sitemap = [
+  { url: SITE_URL, changeFrequency: "daily", priority: 1 },
+  { url: `${SITE_URL}/movies`, changeFrequency: "daily", priority: 0.8 },
+  { url: `${SITE_URL}/series`, changeFrequency: "daily", priority: 0.7 },
+  { url: `${SITE_URL}/franquias`, changeFrequency: "weekly", priority: 0.7 },
+  { url: `${SITE_URL}/termos`, changeFrequency: "yearly", priority: 0.2 },
+  { url: `${SITE_URL}/privacidade`, changeFrequency: "yearly", priority: 0.2 },
+];
+
+export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
+  try {
+    return await cachedSitemap();
+  } catch {
+    // sem a API (ex.: fora do ar), o sitemap sai só com as páginas fixas, sem ficar em cache
+    return STATIC_PAGES;
+  }
+}
+
+async function buildSitemap(): Promise<MetadataRoute.Sitemap> {
   const [movies, series, lists, franchises] = await Promise.all([
     allPages((page) => getCatalog(page, PAGE_SIZE)),
     allPages((page) => getSeriesCatalog(page, PAGE_SIZE)),
     publicLists().catch((): MovieList[] => []),
     getFranchiseCatalog().catch((): FranchiseCatalogItem[] => []),
   ]);
+  // catálogo vazio é a API fora do ar: o erro impede que um sitemap sem o acervo fique um dia em cache
+  if (movies.length === 0) throw new Error("catálogo indisponível");
 
   const films: MetadataRoute.Sitemap = movies
     .filter((movie) => movie.slug)
@@ -103,5 +139,5 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     priority: 0.6,
   }));
 
-  return [...pages, ...films, ...shows, ...listPages, ...franchisePages];
+  return [...STATIC_PAGES, ...films, ...shows, ...listPages, ...franchisePages];
 }
