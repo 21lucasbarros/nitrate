@@ -695,6 +695,7 @@ function Profile() {
                     <div>
                       <SectionHeading
                         title="Listas"
+                        titleHref={`${pathname}?tab=listas`}
                         count={lists.data && lists.data.length > 0 ? lists.data.length : undefined}
                         href={lists.data && lists.data.length > SIDE_LISTS ? `${pathname}?tab=listas` : undefined}
                         linkLabel="Ver todas"
