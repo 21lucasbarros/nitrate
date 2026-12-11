@@ -353,15 +353,15 @@ function ReviewView({ review, onChange, onDeleted }: {
 const TILE_COLS: Record<number, string> = { 2: "grid-cols-2", 3: "grid-cols-3", 4: "grid-cols-4" };
 
 /**
- * O texto do post no X, do jeito do Letterboxd mas nosso: "Minha review ★★★★½ de Maharaja (2024) no @nitraterbr".
+ * O texto do post no X, do jeito do Letterboxd mas nosso: "Minha review ★★★★½ de Maharaja (2024) no @nitratebr".
  * O link vai à parte (parâmetro url), e o X junta no fim.
  */
 function xPostText(review: MovieReview, isOwn: boolean): string {
   const film = `${review.movie.title}${review.movie.releaseYear ? ` (${review.movie.releaseYear})` : ""}`;
   const stars = review.rating !== null ? ` ${starsText(toRating(review.rating))}` : "";
   const written = !!review.text?.trim();
-  if (!isOwn) return `Review${stars} de ${review.user.name} para ${film} no @nitraterbr`;
-  return written ? `Minha review${stars} de ${film} no @nitraterbr` : `Assisti ${film}${stars} no @nitraterbr`;
+  if (!isOwn) return `Review${stars} de ${review.user.name} para ${film} no @nitratebr`;
+  return written ? `Minha review${stars} de ${film} no @nitratebr` : `Assisti ${film}${stars} no @nitratebr`;
 }
 
 /** Ações da review. O dono edita, compartilha nos Stories e põe em listas; os outros abrem o filme e copiam o link. */

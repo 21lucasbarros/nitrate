@@ -32,11 +32,11 @@ export default function Footer() {
               <InstagramLogoIcon size={18} />
             </a>
             <a
-              href="https://x.com/nitraterbr"
+              href="https://x.com/nitratebr"
               target="_blank"
               rel="noreferrer"
-              aria-label="Nitrate no X (@nitraterbr)"
-              title="@nitraterbr no X"
+              aria-label="Nitrate no X (@nitratebr)"
+              title="@nitratebr no X"
               className="p-1.5 rounded-full hover:text-foreground hover:bg-white/5 transition-colors"
             >
               <XLogoIcon size={17} />

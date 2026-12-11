@@ -37,7 +37,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
       // a imagem vem do opengraph-image.tsx ao lado (cena, pôster e nota): um images aqui a substituiria
     },
     // card grande no X, como o do Letterboxd; a imagem vem do twitter-image.tsx
-    twitter: { card: "summary_large_image", title: `${title}${stars}`, description },
+    twitter: { card: "summary_large_image", site: "@nitratebr", title: `${title}${stars}`, description },
   };
 }
 
