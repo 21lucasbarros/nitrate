@@ -123,6 +123,22 @@ const fetchDiaryPage = async (key: string, size = REVIEWS_PER_PAGE, withText = f
 // número da aba Reviews: todos os registros do diário (o reviewsCount do perfil só conta os com texto)
 const fetchDiaryTotal = async (username: string) =>
   (await getUserDiary(username, { page: 0, size: 1, withText: false, type: "tudo" })).totalItems;
+// número "este ano" do topo quando a API ainda não manda o filmsThisYearCount: percorre a aba Filmes em
+// "Assistidos recentemente" até chegar num filme visto antes do ano (reassistir não conta de novo)
+const fetchFilmsThisYear = async (username: string) => {
+  const yearStart = `${todayIso().slice(0, 4)}-01-01`;
+  let count = 0;
+  for (let page = 0; ; page++) {
+    const result = await getUserFilms(username, { page, size: 100, sort: "assistidos" });
+    for (const film of result.items) {
+      const dates = film.viewings.flatMap((v) => (v.watchedOn ? [v.watchedOn] : []));
+      if (dates.some((date) => date >= yearStart)) count++;
+      // sem data não diz nada; com data, mas de antes do ano, é porque o resto da lista também é
+      else if (dates.length > 0) return count;
+    }
+    if (page + 1 >= result.totalPages || result.items.length === 0) return count;
+  }
+};
 const fetchRecentFilms = (username: string) => getUserReviews(username, { page: 0, size: RECENT_FILMS });
 const fetchSimilar = () => getSimilarUsers();
 const fetchSavedLists = () => getSavedLists();
@@ -184,6 +200,9 @@ function Profile() {
   const films = useFetch(tab === "filmes" ? `${username}|${sort}|${likedOnly ? 1 : 0}|${page}` : null, fetchFilmsPage);
   const reviewsPage = useFetch(tab === "reviews" ? `${username}|${diaryType}|${page}` : null, fetchDiaryPage);
   const diaryTotal = useFetch(status === "loading" ? null : username, fetchDiaryTotal);
+  // só conta aqui se a API for anterior ao filmsThisYearCount; a conta oficial não tem diário
+  const countThisYear = !!profile.data && profile.data.filmsThisYearCount === undefined && !isOfficialProfile(username);
+  const filmsThisYear = useFetch(countThisYear ? username : null, fetchFilmsThisYear);
   const watchlist = useFetch(tab === "watchlist" && !watchlistSeries ? username : null, getUserWatchlist);
   const seriesWatchlist = useFetch(tab === "watchlist" && watchlistSeries ? username : null, getUserSeriesWatchlist);
   const recentFilms = useFetch(tab === "perfil" ? username : null, fetchRecentFilms);
@@ -395,6 +414,8 @@ function Profile() {
     },
   ] : [
     { label: user.filmsCount === 1 ? "filme" : "filmes", value: user.filmsCount, onClick: () => selectTab("filmes") },
+    // abre a aba Filmes já em "Assistidos recentemente", com os deste ano no começo
+    { label: "este ano", value: user.filmsThisYearCount ?? filmsThisYear.data, onClick: () => setFilmFilters({ sort: "assistidos", liked: false }) },
     { label: diaryCount === 1 ? "registro" : "registros", value: diaryCount, onClick: () => selectTab("reviews") },
     { label: "seguindo", value: user.followingCount, onClick: () => setPeopleModal("following") },
     {
@@ -536,8 +557,8 @@ function Profile() {
             )}
           </div>
 
-          {/* no celular os quatro números dividem a largura; do lg em diante ficam à direita */}
-          <dl className={`grid ${official ? "grid-cols-2" : "grid-cols-4"} sm:flex divide-x divide-foreground/10 py-3 sm:py-0 border-y border-foreground/10 sm:border-0 sm:-ml-5 lg:ml-0 lg:-mr-5`}>
+          {/* no celular os cinco números dividem a largura; do lg em diante ficam à direita */}
+          <dl className={`grid ${official ? "grid-cols-2" : "grid-cols-5"} sm:flex divide-x divide-foreground/10 py-3 sm:py-0 border-y border-foreground/10 sm:border-0 sm:-ml-5 lg:ml-0 lg:-mr-5`}>
             {stats.map((stat) => (
               <div key={stat.label} className="px-1 sm:px-5 min-w-0">
                 <button onClick={stat.onClick} className="group w-full flex flex-col-reverse items-center">

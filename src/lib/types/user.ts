@@ -20,6 +20,8 @@ export interface UserProfile extends UserSummary {
   watchlistCount: number; // só filmes
   seriesCount?: number; // séries registradas, sem repetir (opcional enquanto a API antiga estiver no ar)
   seriesWatchlistCount?: number;
+  // filmes diferentes assistidos no ano corrente (opcional enquanto a API antiga estiver no ar)
+  filmsThisYearCount?: number;
   followersCount: number;
   followingCount: number;
   favorites: Movie[]; // até 5, em ordem
