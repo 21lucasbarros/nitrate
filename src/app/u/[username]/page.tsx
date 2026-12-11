@@ -18,6 +18,7 @@ import {
   StackIcon,
   TelevisionSimpleIcon,
   TrashIcon,
+  XIcon,
   XLogoIcon,
 } from "@phosphor-icons/react";
 
@@ -109,10 +110,16 @@ const fetchFilmsPage = (key: string) => {
   const [username, sort, liked, page] = key.split("|");
   return getUserFilms(username, { page: Number(page) - 1, size: FILMS_PER_PAGE, sort: sort as FilmSort, liked: liked === "1" });
 };
-// aba Reviews: "usuario|tipo|pagina"; filmes e séries vêm juntos do diário, com e sem review escrita
+// aba Reviews: "usuario|tipo|ano|pagina" (ano vazio = tudo); filmes e séries vêm juntos do diário, com e sem review escrita
 const fetchDiaryPage = async (key: string, size = REVIEWS_PER_PAGE, withText = false): Promise<Page<ActivityEntry>> => {
-  const [username, type, page] = key.split("|");
-  const result = await getUserDiary(username, { page: Number(page) - 1, size, withText, type: type as DiaryType });
+  const [username, type, year, page] = key.split("|");
+  const result = await getUserDiary(username, {
+    page: Number(page) - 1,
+    size,
+    withText,
+    type: type as DiaryType,
+    year: year ? Number(year) : null,
+  });
   return {
     ...result,
     items: result.items.map((entry): ActivityEntry =>
@@ -143,7 +150,7 @@ const fetchRecentFilms = (username: string) => getUserReviews(username, { page: 
 const fetchSimilar = () => getSimilarUsers();
 const fetchSavedLists = () => getSavedLists();
 // Últimas reviews: só os registros com texto, de filmes e de séries juntos
-const fetchRecentReviews = (username: string) => fetchDiaryPage(`${username}|tudo|1`, RECENT_REVIEWS, true);
+const fetchRecentReviews = (username: string) => fetchDiaryPage(`${username}|tudo||1`, RECENT_REVIEWS, true);
 
 export default function ProfilePage() {
   // useSearchParams precisa de Suspense para o build estático do Next
@@ -192,13 +199,16 @@ function Profile() {
   // aba Reviews: filmes, séries ou tudo
   const rawType = searchParams.get("tipo");
   const diaryType: DiaryType = rawType === "filmes" || rawType === "series" ? rawType : "tudo";
+  // aba Reviews: ?ano=2026 mostra só o que foi assistido nesse ano (é para onde o "este ano" do topo leva)
+  const rawYear = Number(searchParams.get("ano"));
+  const diaryYear = Number.isInteger(rawYear) && rawYear >= 1870 && rawYear <= 9999 ? rawYear : null;
   // aba Watchlist: filmes (padrão) ou séries, cada uma com o seu sorteio
   const watchlistSeries = searchParams.get("tipo") === "series";
 
   // espera a sessão carregar: com token, o perfil diz se você segue a pessoa
   const profile = useFetch(status === "loading" ? null : username, getProfile);
   const films = useFetch(tab === "filmes" ? `${username}|${sort}|${likedOnly ? 1 : 0}|${page}` : null, fetchFilmsPage);
-  const reviewsPage = useFetch(tab === "reviews" ? `${username}|${diaryType}|${page}` : null, fetchDiaryPage);
+  const reviewsPage = useFetch(tab === "reviews" ? `${username}|${diaryType}|${diaryYear ?? ""}|${page}` : null, fetchDiaryPage);
   const diaryTotal = useFetch(status === "loading" ? null : username, fetchDiaryTotal);
   // só conta aqui se a API for anterior ao filmsThisYearCount; a conta oficial não tem diário
   const countThisYear = !!profile.data && profile.data.filmsThisYearCount === undefined && !isOfficialProfile(username);
@@ -251,6 +261,8 @@ function Profile() {
     filters: { sort: FilmSort; liked: boolean } = { sort, liked: likedOnly },
     // na aba Watchlist, só o tipo vale ("series" ou o padrão, filmes)
     kind: DiaryType = id === "watchlist" ? (watchlistSeries ? "series" : "tudo") : diaryType,
+    // na aba Reviews, o ano continua ao trocar de página e de tipo
+    year: number | null = diaryYear,
   ) => {
     const params = new URLSearchParams();
     if (id !== "perfil") params.set("tab", id);
@@ -259,6 +271,7 @@ function Profile() {
       if (filters.liked) params.set("curtidos", "1");
     }
     if (id === "reviews" && kind !== "tudo") params.set("tipo", kind);
+    if (id === "reviews" && year) params.set("ano", String(year));
     if (id === "watchlist" && kind === "series") params.set("tipo", "series");
     if (newPage > 1) params.set("page", String(newPage));
     const qs = params.toString();
@@ -269,7 +282,7 @@ function Profile() {
   const selectTab = (id: TabId) => {
     setClearing(null);
     setClearError(false);
-    navigate(id, 1, "replace", { sort: "lancamento", liked: false }, "tudo");
+    navigate(id, 1, "replace", { sort: "lancamento", liked: false }, "tudo", null);
   };
 
   // mudar a ordem ou o filtro também volta para a página 1
@@ -283,6 +296,7 @@ function Profile() {
   };
 
   const setDiaryType = (type: DiaryType) => navigate("reviews", 1, "replace", undefined, type);
+  const clearDiaryYear = () => navigate("reviews", 1, "replace", undefined, diaryType, null);
 
   // esvazia a watchlist aberta (filmes ou séries); o que falhar continua na lista
   const clearWatchlist = async () => {
@@ -391,7 +405,7 @@ function Profile() {
   const showSide = isMe || hasPeople || hasLists;
 
   // registros do diário, com e sem review escrita; com a aba Reviews aberta em Tudo, o total da página é o mais atual
-  const diaryCount = tab === "reviews" && diaryType === "tudo" ? (reviewsPage.data?.totalItems ?? diaryTotal.data) : diaryTotal.data;
+  const diaryCount = tab === "reviews" && diaryType === "tudo" && !diaryYear ? (reviewsPage.data?.totalItems ?? diaryTotal.data) : diaryTotal.data;
 
   const counts: Partial<Record<TabId, number>> = {
     filmes: user.filmsCount,
@@ -414,8 +428,12 @@ function Profile() {
     },
   ] : [
     { label: user.filmsCount === 1 ? "filme" : "filmes", value: user.filmsCount, onClick: () => selectTab("filmes") },
-    // abre a aba Filmes já em "Assistidos recentemente", com os deste ano no começo
-    { label: "este ano", value: user.filmsThisYearCount ?? filmsThisYear.data, onClick: () => setFilmFilters({ sort: "assistidos", liked: false }) },
+    // abre o diário (aba Reviews) só com os filmes registrados neste ano, como o do Letterboxd
+    {
+      label: "este ano",
+      value: user.filmsThisYearCount ?? filmsThisYear.data,
+      onClick: () => navigate("reviews", 1, "replace", undefined, "filmes", Number(todayIso().slice(0, 4))),
+    },
     { label: diaryCount === 1 ? "registro" : "registros", value: diaryCount, onClick: () => selectTab("reviews") },
     { label: "seguindo", value: user.followingCount, onClick: () => setPeopleModal("following") },
     {
@@ -770,7 +788,13 @@ function Profile() {
 
           {tab === "reviews" && (
             <div>
-              <DiaryToolbar total={reviewsPage.data?.totalItems} type={diaryType} onChange={setDiaryType} />
+              <DiaryToolbar
+                total={reviewsPage.data?.totalItems}
+                type={diaryType}
+                year={diaryYear}
+                onChange={setDiaryType}
+                onClearYear={clearDiaryYear}
+              />
               {!reviewsPage.data ? (
                 <Loading />
               ) : reviewsPage.data.items.length > 0 ? (
@@ -779,7 +803,7 @@ function Profile() {
                   <Pagination page={page} totalPages={reviewsPage.data.totalPages} onChange={selectPage} />
                 </div>
               ) : (
-                <p className="py-12 text-center text-brand-slate">{emptyDiary(diaryType, isMe ? null : user.name)}</p>
+                <p className="py-12 text-center text-brand-slate">{emptyDiary(diaryType, isMe ? null : user.name, diaryYear)}</p>
               )}
             </div>
           )}
@@ -1244,17 +1268,31 @@ const DIARY_TYPES: { id: DiaryType; label: string }[] = [
   { id: "series", label: "Séries" },
 ];
 
-/** barra da aba Reviews: o total e o filtro de filmes, séries ou tudo */
-function DiaryToolbar({ total, type, onChange }: {
+/** barra da aba Reviews: o total, o ano filtrado (com o X para ver tudo) e o filtro de filmes, séries ou tudo */
+function DiaryToolbar({ total, type, year, onChange, onClearYear }: {
   total: number | undefined;
   type: DiaryType;
+  year: number | null;
   onChange: (type: DiaryType) => void;
+  onClearYear: () => void;
 }) {
   return (
     <div className="-mt-2 mb-6 flex items-center justify-between gap-4">
-      <p className="text-sm text-brand-slate tabular-nums min-h-5">
-        {total !== undefined && `${total} ${total === 1 ? "registro" : "registros"}`}
-      </p>
+      <div className="flex items-center gap-2.5 min-w-0">
+        <p className="text-sm text-brand-slate tabular-nums min-h-5">
+          {total !== undefined && `${total} ${total === 1 ? "registro" : "registros"}${year ? ` em ${year}` : ""}`}
+        </p>
+        {year && (
+          <button
+            type="button"
+            onClick={onClearYear}
+            aria-label={`Tirar o filtro de ${year}`}
+            className="inline-flex items-center gap-1 h-6 pl-2.5 pr-2 rounded-full bg-brand-orange/10 ring-1 ring-brand-orange/30 text-xs font-medium text-brand-orange tabular-nums hover:bg-brand-orange/20 transition-colors"
+          >
+            {year} <XIcon size={11} weight="bold" />
+          </button>
+        )}
+      </div>
       <SegmentedControl
         label="Mostrar"
         options={DIARY_TYPES.map((option) => ({ ...option, active: type === option.id }))}
@@ -1265,8 +1303,9 @@ function DiaryToolbar({ total, type, onChange }: {
 }
 
 /** "Você ainda não registrou nenhuma série." e afins, conforme o filtro */
-function emptyDiary(type: DiaryType, name: string | null): string {
+function emptyDiary(type: DiaryType, name: string | null, year: number | null): string {
   const what = type === "filmes" ? "nenhum filme" : type === "series" ? "nenhuma série" : "nenhum filme ou série";
+  if (year) return name ? `${name} não registrou ${what} em ${year}.` : `Você não registrou ${what} em ${year}.`;
   return name ? `${name} ainda não registrou ${what}.` : `Você ainda não registrou ${what}.`;
 }
 

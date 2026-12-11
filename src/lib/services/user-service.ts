@@ -126,13 +126,14 @@ export type DiaryEntry =
 
 export type DiaryType = "tudo" | "filmes" | "series";
 
-/** diário da aba Reviews: filmes e séries juntos, do que assistiu por último para trás */
+/** diário da aba Reviews: filmes e séries juntos, do que assistiu por último para trás; `year` = só esse ano */
 export function getUserDiary(
   username: string,
-  { page, size, withText, type }: { page: number; size: number; withText: boolean; type: DiaryType },
+  { page, size, withText, type, year }: { page: number; size: number; withText: boolean; type: DiaryType; year?: number | null },
 ): Promise<Page<DiaryEntry>> {
   const params = new URLSearchParams({ page: String(page), size: String(size), withText: String(withText) });
   if (type !== "tudo") params.set("type", type);
+  if (year) params.set("year", String(year));
   return apiFetch<Page<DiaryEntry>>(`/users/${encodeURIComponent(username)}/diary?${params}`);
 }
 
