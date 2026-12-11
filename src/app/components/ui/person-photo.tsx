@@ -8,13 +8,16 @@ interface PersonPhotoProps {
   size?: ProfileSize;
   sizes?: string;
   className?: string;
+  /** "portrait": retrato 2:3 com os cantos dos pôsteres, em vez do círculo */
+  shape?: "round" | "portrait";
 }
 
 /** foto redonda de ator/diretor; sem foto no TMDB, mostra um ícone */
-export function PersonPhoto({ name, profilePath, size = "w185", sizes = "96px", className = "" }: PersonPhotoProps) {
+export function PersonPhoto({ name, profilePath, size = "w185", sizes = "96px", className = "", shape = "round" }: PersonPhotoProps) {
   const src = profileUrl(profilePath, size);
+  const frame = shape === "portrait" ? "aspect-[2/3] rounded-md" : "aspect-square rounded-full";
   return (
-    <div className={`relative aspect-square overflow-hidden rounded-full bg-foreground/5 ring-1 ring-foreground/10 ${className}`}>
+    <div className={`relative ${frame} overflow-hidden bg-foreground/5 ring-1 ring-foreground/10 ${className}`}>
       {src ? (
         <Image src={src} alt={`Foto de ${name}`} fill sizes={sizes} className="object-cover" />
       ) : (

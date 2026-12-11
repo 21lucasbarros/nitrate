@@ -87,8 +87,9 @@ function PersonView({ person, progress }: { person: PersonDetail; progress: Pers
           name={person.name}
           profilePath={person.profilePath}
           size="h632"
-          sizes="224px"
-          className="w-36 sm:w-44 md:w-52 shrink-0"
+          sizes="208px"
+          shape="portrait"
+          className="w-32 sm:w-40 md:w-52 shrink-0 shadow-2xl shadow-black/50"
         />
         <div className="min-w-0 flex flex-col justify-center">
           <span className="text-xs font-bold tracking-[0.2em] uppercase text-brand-orange">
