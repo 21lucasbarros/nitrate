@@ -17,7 +17,7 @@ import { getDiscoverMovies, getMovieByTmdbId } from "@/lib/services/movie-servic
 import { addToWatchlist } from "@/lib/services/watchlist-service";
 import { dismissRecommendation } from "@/lib/services/user-service";
 import type { WatchlistItem } from "@/lib/types/review";
-import { DISCOVERY_TABS, type DiscoveryItem, type DiscoveryResponse, type DiscoveryTab } from "@/types/discovery";
+import { DISCOVERY_TABS, type DiscoveryItem, type DiscoveryTab } from "@/types/discovery";
 import { movieHref } from "@/utils/movie-link";
 import { backdropUrl } from "@/utils/poster";
 import { FilmPoster, POSTER_LINK } from "./movie-grid";
@@ -34,20 +34,32 @@ interface DiscoverSectionProps {
   watchlistIds: Set<number>;
   /** notifica a home quando um filme é adicionado à watchlist direto da descoberta */
   onAddedToWatchlist?: (item: WatchlistItem) => void;
+  /** fileiras de 6 pôsteres abaixo do destaque */
+  rows?: number;
 }
 
-const GRID_LIMIT = 6;
+const PER_ROW = 6;
 const CACHE_TTL_MS = 5 * 60 * 1000;
 
+/** a leva de um recorte: duas páginas do backend juntas, já na ordem em que a vitrine mostra */
+interface Discovery {
+  items: DiscoveryItem[];
+  totalAvailable: number;
+}
+
 interface CacheEntry {
-  data: DiscoveryResponse;
+  data: Discovery;
   expiresAt: number;
 }
 
 // cache em memória no cliente: trocar de aba e voltar para a home responde instantaneamente
 const discoverCache = new Map<string, CacheEntry>();
 
-function readCache(key: string): DiscoveryResponse | null {
+// o que cada recorte já mostrou nesta visita: Curadoria, Em alta e Aclamados vêm do backend quase iguais,
+// então um recorte aberto depois deixa para o fim o que outro já mostrou
+const shownByTab = new Map<DiscoveryTab, Set<number>>();
+
+function readCache(key: string): Discovery | null {
   const entry = discoverCache.get(key);
   if (!entry) return null;
   if (entry.expiresAt <= Date.now()) {
@@ -55,6 +67,42 @@ function readCache(key: string): DiscoveryResponse | null {
     return null;
   }
   return entry.data;
+}
+
+// cada página do backend tem 1 destaque + 9 a 10 filmes, e as páginas se repetem bastante entre si.
+// A Curadoria (aberta primeiro) busca 2; os outros recortes, 4, para sobrar o suficiente depois de tirar
+// o que a Curadoria já mostrou. "Renovar" pula para as páginas seguintes
+const PAGES_PER_LOAD: Record<DiscoveryTab, number> = { all: 2, trending: 4, acclaimed: 4, world: 4, gems: 4 };
+
+async function loadDiscovery(tab: DiscoveryTab, seed: number): Promise<Discovery> {
+  const count = PAGES_PER_LOAD[tab];
+  const pages = await Promise.allSettled(
+    Array.from({ length: count }, (_, i) => getDiscoverMovies({ tab, seed: seed * count + i })),
+  );
+  const ok = pages.flatMap((p) => (p.status === "fulfilled" ? [p.value] : []));
+  if (ok.length === 0) throw (pages[0] as PromiseRejectedResult).reason;
+
+  const seen = new Set<number>();
+  const items: DiscoveryItem[] = [];
+  for (const page of ok) {
+    for (const item of [...(page.featured ? [page.featured] : []), ...page.items]) {
+      if (seen.has(item.tmdbId)) continue;
+      seen.add(item.tmdbId);
+      items.push(item);
+    }
+  }
+  return { items: arrange(tab, items), totalAvailable: Math.max(...ok.map((p) => p.totalAvailable)) };
+}
+
+/** nota da crítica para ordenar Aclamados: Tomatometer, senão a do TMDB na mesma escala */
+const acclaim = (item: DiscoveryItem) => item.rottenTomatoes?.critics ?? (item.tmdbRating ?? 0) * 10;
+
+function arrange(tab: DiscoveryTab, items: DiscoveryItem[]): DiscoveryItem[] {
+  const elsewhere = new Set<number>();
+  for (const [other, ids] of shownByTab) if (other !== tab) ids.forEach((id) => elsewhere.add(id));
+  // Aclamados vem do backend na ordem de Em alta: aqui vale a nota da crítica
+  const ordered = tab === "acclaimed" ? [...items].sort((a, b) => acclaim(b) - acclaim(a)) : items;
+  return [...ordered.filter((i) => !elsewhere.has(i.tmdbId)), ...ordered.filter((i) => elsewhere.has(i.tmdbId))];
 }
 
 /**
@@ -67,7 +115,9 @@ export function DiscoverSection({
   excludeIds,
   watchlistIds,
   onAddedToWatchlist,
+  rows = 1,
 }: DiscoverSectionProps) {
+  const gridLimit = rows * PER_ROW;
   const [tab, setTab] = useState<DiscoveryTab>("all");
   const [seeds, setSeeds] = useState<Record<DiscoveryTab, number>>({
     all: 0,
@@ -81,7 +131,7 @@ export function DiscoverSection({
   const cached = readCache(requestKey);
 
   // guarda o último resultado recebido para manter a vitrine visível (esmaecida) enquanto troca de aba/renova
-  const [result, setResult] = useState<{ key: string; data: DiscoveryResponse } | null>(() =>
+  const [result, setResult] = useState<{ key: string; data: Discovery } | null>(() =>
     cached ? { key: requestKey, data: cached } : null,
   );
   const [failedKey, setFailedKey] = useState<string | null>(null);
@@ -92,7 +142,7 @@ export function DiscoverSection({
   useEffect(() => {
     if (readCache(requestKey)) return;
     let cancelled = false;
-    getDiscoverMovies({ tab, seed })
+    loadDiscovery(tab, seed)
       .then((data) => {
         if (cancelled) return;
         discoverCache.set(requestKey, { data, expiresAt: Date.now() + CACHE_TTL_MS });
@@ -153,15 +203,23 @@ export function DiscoverSection({
 
   const excludedSet = new Set(excludeIds);
   // filtra localmente dispensados e os que já apareceram em "Recomendado para você" (sem atrasar o fetch!)
-  // e usa a folga de 10 itens do backend para manter 1 destaque + 6 cards na grade
+  // e usa a folga das duas páginas para manter 1 destaque + as fileiras cheias
   const rawList: DiscoveryItem[] = data
-    ? [...(data.featured ? [data.featured] : []), ...data.items].filter(
+    ? data.items.filter(
         (item) => !dismissedTmdbIds.has(item.tmdbId) && (item.id === null || !excludedSet.has(item.id)),
       )
     : [];
   const featured = rawList[0] ?? null;
-  const gridItems = rawList.slice(1, 1 + GRID_LIMIT);
-  const canRefresh = (data?.totalAvailable ?? 0) > 7;
+  // fileira incompleta fica feia: corta no último múltiplo de 6 (com menos de 6, mostra o que tiver)
+  const gridItems = rawList.slice(1, 1 + gridLimit);
+  if (gridItems.length > PER_ROW) gridItems.length -= gridItems.length % PER_ROW;
+  const canRefresh = (data?.totalAvailable ?? 0) > 1 + gridLimit;
+
+  // registra o que este recorte está mostrando, para os outros não repetirem
+  const shownKey = activeData ? [featured, ...gridItems].map((item) => item?.tmdbId).join(",") : "";
+  useEffect(() => {
+    if (shownKey) shownByTab.set(tab, new Set(shownKey.split(",").map(Number)));
+  }, [tab, shownKey]);
 
   return (
     <section className="mt-12" aria-label="Descubra algo novo">
@@ -223,7 +281,7 @@ export function DiscoverSection({
       </div>
 
       {loading && !data ? (
-        <DiscoverSkeleton />
+        <DiscoverSkeleton count={gridLimit} />
       ) : failed ? (
         <div className="rounded-md bg-surface px-5 py-6 text-sm text-brand-slate flex flex-wrap items-center justify-between gap-3">
           <p>Não foi possível carregar a curadoria agora.</p>
@@ -495,7 +553,7 @@ function DiscoverGridCard({
   );
 }
 
-function DiscoverSkeleton() {
+function DiscoverSkeleton({ count }: { count: number }) {
   return (
     <div aria-busy="true" aria-label="Carregando curadoria">
       <div className="rounded-lg bg-surface p-4 sm:p-6 flex flex-col sm:flex-row gap-4 sm:gap-6 animate-pulse">
@@ -513,7 +571,7 @@ function DiscoverSkeleton() {
         </div>
       </div>
       <div className="mt-6 grid grid-cols-2 sm:grid-cols-3 md:grid-cols-6 gap-x-3 gap-y-6 sm:gap-x-4 animate-pulse">
-        {Array.from({ length: 6 }, (_, i) => (
+        {Array.from({ length: count }, (_, i) => (
           <div key={i}>
             <div className="aspect-2/3 rounded-md bg-surface" />
             <div className="mt-2 h-3.5 w-3/4 rounded bg-surface" />
