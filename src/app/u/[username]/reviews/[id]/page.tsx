@@ -19,6 +19,7 @@ import {
   PencilSimpleIcon,
   UsersIcon,
   WarningIcon,
+  XLogoIcon,
 } from "@phosphor-icons/react";
 
 import Header from "@/app/components/header";
@@ -49,7 +50,7 @@ import { joinNames, shortDate, timeAgo } from "@/utils/format";
 import { filmHref } from "@/utils/movie-link";
 import { personHref } from "@/utils/person-link";
 import { backdropUrl } from "@/utils/poster";
-import { toRating } from "@/utils/rating";
+import { starsText, toRating } from "@/utils/rating";
 
 // "Mais de Fulano": os últimos registros da pessoa, sem o desta página
 const MORE_FROM = 6;
@@ -349,6 +350,20 @@ function ReviewView({ review, onChange, onDeleted }: {
   );
 }
 
+const TILE_COLS: Record<number, string> = { 2: "grid-cols-2", 3: "grid-cols-3", 4: "grid-cols-4" };
+
+/**
+ * O texto do post no X, do jeito do Letterboxd mas nosso: "Minha review ★★★★½ de Maharaja (2024) no @nitraterbr".
+ * O link vai à parte (parâmetro url), e o X junta no fim.
+ */
+function xPostText(review: MovieReview, isOwn: boolean): string {
+  const film = `${review.movie.title}${review.movie.releaseYear ? ` (${review.movie.releaseYear})` : ""}`;
+  const stars = review.rating !== null ? ` ${starsText(toRating(review.rating))}` : "";
+  const written = !!review.text?.trim();
+  if (!isOwn) return `Review${stars} de ${review.user.name} para ${film} no @nitraterbr`;
+  return written ? `Minha review${stars} de ${film} no @nitraterbr` : `Assisti ${film}${stars} no @nitraterbr`;
+}
+
 /** Ações da review. O dono edita, compartilha nos Stories e põe em listas; os outros abrem o filme e copiam o link. */
 function ActionPanel({ review, isOwn, onEdit }: { review: MovieReview; isOwn: boolean; onEdit: () => void }) {
   const { status } = useAuth();
@@ -372,15 +387,24 @@ function ActionPanel({ review, isOwn, onEdit }: { review: MovieReview; isOwn: bo
     setTimeout(() => setCopied(false), 2000);
   };
 
+  // abre o post no X com o texto pronto; o link vira o card com a cena (opengraph-image.tsx)
+  const shareOnX = () => {
+    const url = `${window.location.origin}${reviewHref(review)}`;
+    window.open(`https://x.com/intent/post?${new URLSearchParams({ text: xPostText(review, isOwn), url })}`, "_blank", "noopener,noreferrer");
+  };
+  const xTile = { icon: <XLogoIcon size={22} />, label: "Postar no X", onClick: shareOnX };
+
   const tiles = isOwn
     ? [
         { icon: <PencilSimpleIcon size={22} />, label: "Editar", onClick: onEdit },
         { icon: <InstagramLogoIcon size={22} />, label: "Stories", onClick: () => setSharing(true) },
+        xTile,
         { icon: <ListPlusIcon size={22} />, label: "Lista", onClick: () => setAddingToList(true) },
       ]
     : [
         { icon: <FilmSlateIcon size={22} />, label: "Filme", href: filmHref(review.movie) },
         ...(status === "authenticated" ? [{ icon: <ListPlusIcon size={22} />, label: "Lista", onClick: () => setAddingToList(true) }] : []),
+        xTile,
         {
           icon: copied ? <CheckIcon size={22} className="text-brand-emerald" /> : <LinkSimpleIcon size={22} />,
           label: copied ? "Copiado" : "Compartilhar",
@@ -392,7 +416,7 @@ function ActionPanel({ review, isOwn, onEdit }: { review: MovieReview; isOwn: bo
 
   return (
     <div className="rounded-md bg-surface overflow-hidden">
-      <div className={`grid divide-x divide-foreground/5 ${tiles.length === 3 ? "grid-cols-3" : "grid-cols-2"}`}>
+      <div className={`grid divide-x divide-foreground/5 ${TILE_COLS[tiles.length] ?? "grid-cols-2"}`}>
         {tiles.map((t) =>
           "href" in t && t.href ? (
             <Link key={t.label} href={t.href} className={tile}>
