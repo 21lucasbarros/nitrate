@@ -1,5 +1,19 @@
+import { cache } from "react";
 import { notFound } from "next/navigation";
 import { ApiError, apiFetch } from "./api-client";
+
+// a API travada (ex.: a rede da VPS caindo por alguns minutos) prendia cada página até o undici
+// desistir, minutos depois: passado o limite, a página sai sem os dados, como com a API fora do ar
+const SERVER_TIMEOUT = 8000;
+
+/**
+ * GET no servidor com cache de uma hora e limite de tempo. O signal desliga a memoização do fetch do
+ * Next (layout, generateMetadata e página pedindo o mesmo filme viram três buscas): o cache() do React
+ * devolve a mesma busca dentro de um render.
+ */
+const serverFetch = cache((path: string) =>
+  apiFetch<unknown>(path, { next: { revalidate: 3600 }, signal: AbortSignal.timeout(SERVER_TIMEOUT) }),
+);
 
 /**
  * Busca para o metadata das páginas (título, descrição, Open Graph), feita no servidor.
@@ -8,7 +22,7 @@ import { ApiError, apiFetch } from "./api-client";
  */
 export async function fetchForMetadata<T>(path: string): Promise<T | null> {
   try {
-    return await apiFetch<T>(path, { next: { revalidate: 3600 } });
+    return (await serverFetch(path)) as T;
   } catch {
     return null;
   }
@@ -22,7 +36,7 @@ export async function fetchForMetadata<T>(path: string): Promise<T | null> {
  */
 export async function fetchPublicOrNotFound<T>(path: string): Promise<T | null> {
   try {
-    return await apiFetch<T>(path, { next: { revalidate: 3600 } });
+    return (await serverFetch(path)) as T;
   } catch (error) {
     if (error instanceof ApiError && error.status === 404) notFound();
     return null;
