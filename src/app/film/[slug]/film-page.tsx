@@ -52,7 +52,7 @@ import {
   type CreditPerson,
 } from "@/lib/services/movie-service";
 import { createReview, getMovieReviews, updateReview } from "@/lib/services/review-service";
-import { getMovieState } from "@/lib/services/user-service";
+import { getFollowing, getMovieState } from "@/lib/services/user-service";
 import { addToWatchlist, removeFromWatchlist } from "@/lib/services/watchlist-service";
 import type { MovieReview, ReviewRequest } from "@/lib/types/review";
 import { canRate, isReleased, rateLockLabel, type Movie } from "@/types/movie";
@@ -64,6 +64,7 @@ import { franchiseHref } from "@/utils/franchise-link";
 import { personHref } from "@/utils/person-link";
 
 const CAST_PREVIEW = 8;
+const REVIEWS_PREVIEW = 3;
 
 /** `initial`: o filme já buscado no servidor, para a página sair com o conteúdo no HTML */
 export default function FilmPage({ initial }: { initial: Movie | null }) {
@@ -109,6 +110,7 @@ function FilmView({ film }: { film: Movie }) {
   const providers = useFetch(film.id, getWatchProviders);
   const rottenTomatoes = useFetch(film.id, getMovieRottenTomatoes);
   const myState = useFetch(status === "authenticated" ? film.id : null, getMovieState);
+  const following = useFetch(status === "authenticated" ? (me?.username ?? null) : null, getFollowing);
   // a conta oficial só publica listas: no lugar de registrar, avaliar e guardar, só "Adicionar a uma lista"
   const official = isOfficialProfile(me?.username);
   useMovieEasterEgg(film);
@@ -148,6 +150,13 @@ function FilmView({ film }: { film: Movie }) {
   };
 
   const otherReviews = (reviews.data ?? []).filter((review) => review.id !== myReview?.id);
+  // quem eu sigo: as reviews deles vêm primeiro; sem nenhuma, as mais recentes de todo mundo
+  const followingNames = new Set((following.data ?? []).map((user) => user.username));
+  const friendReviews = otherReviews.filter((review) => followingNames.has(review.user.username));
+  const previewReviews = (friendReviews.length > 0 ? friendReviews : otherReviews).slice(0, REVIEWS_PREVIEW);
+  const hiddenReviews = otherReviews.length - previewReviews.length;
+  // com mais amigos do que cabem, abre na aba dos amigos; se não, na de todas
+  const reviewsHref = `/film/${film.slug}/reviews${friendReviews.length > REVIEWS_PREVIEW ? "" : "?tab=todas"}`;
   const directors = credits.data?.directors ?? [];
   const backdrop = backdropUrl(credits.data?.backdropPath, "original");
   const runtime = credits.data?.runtime ? runtimeLabel(credits.data.runtime) : null;
@@ -303,24 +312,37 @@ function FilmView({ film }: { film: Movie }) {
           </aside>
         </div>
 
-        {/* reviews */}
+        {/* reviews: a sua, até 3 de amigos (ou as mais recentes) e o link para todas */}
         <section className="mt-16 lg:max-w-[calc(100%-300px)] lg:ml-[270px]">
-          <SectionHeading title="Reviews" count={reviews.data?.length} />
+          <SectionHeading
+            title={friendReviews.length > 0 ? "Reviews de amigos" : "Reviews"}
+            count={friendReviews.length > 0 ? friendReviews.length : reviews.data?.length}
+            href={hiddenReviews > 0 ? reviewsHref : undefined}
+            linkLabel="Ver mais"
+          />
           {myReview && (
             <div className="border-b border-foreground/10 -mt-5">
-              <ReviewCard review={myReview} hideMovie excerpt />
+              <ReviewCard review={myReview} hideMovie excerpt likeable />
             </div>
           )}
-          {otherReviews.length > 0 ? (
+          {previewReviews.length > 0 ? (
             <div className={`divide-y divide-foreground/10 ${myReview ? "" : "-mt-5"}`}>
-              {otherReviews.map((review) => (
-                <ReviewCard key={review.id} review={review} hideMovie excerpt />
+              {previewReviews.map((review) => (
+                <ReviewCard key={review.id} review={review} hideMovie excerpt likeable />
               ))}
             </div>
           ) : (
             !reviews.loading && !myReview && (
               <p className="py-4 text-brand-slate">Ninguém registrou este filme ainda.</p>
             )
+          )}
+          {hiddenReviews > 0 && (
+            <Link
+              href={reviewsHref}
+              className="mt-2 block w-full py-2 rounded-md border border-foreground/10 text-center text-sm text-brand-slate hover:text-foreground hover:border-foreground/20 transition-colors"
+            >
+              Ver todas as {reviews.data?.length} reviews
+            </Link>
           )}
         </section>
       </div>
