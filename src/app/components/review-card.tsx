@@ -4,6 +4,8 @@ import { useState } from "react";
 import Link from "next/link";
 import { ArrowsClockwiseIcon, EyeIcon, HeartIcon, WarningIcon } from "@phosphor-icons/react";
 import { useAuth } from "@/lib/auth-context";
+import { useFetch } from "@/lib/hooks/use-fetch";
+import { getReviewEngagement, likeReview, unlikeReview } from "@/lib/services/review-service";
 import type { MovieReview } from "@/lib/types/review";
 import { toRating } from "@/utils/rating";
 import { filmHref } from "@/utils/movie-link";
@@ -13,6 +15,7 @@ import { Poster } from "./ui/poster";
 import { Avatar } from "./ui/avatar";
 import { ReviewText } from "./ui/review-text";
 import { TogetherWith, acceptedPartners } from "./together-with";
+import { ReviewLikeButton } from "./review-like-button";
 
 interface ReviewCardProps {
   review: MovieReview;
@@ -22,6 +25,10 @@ interface ReviewCardProps {
   hideUser?: boolean;
   /** mostra só o começo do texto, com um link para a review completa */
   excerpt?: boolean;
+  /** botão de curtir a review embaixo do texto (busca as curtidas de cada card) */
+  likeable?: boolean;
+  /** espaçamento do card (padrão: py-6) */
+  className?: string;
 }
 
 // a partir deste tamanho o texto é cortado no modo resumo
@@ -31,7 +38,7 @@ export function reviewHref(review: MovieReview): string {
   return `/u/${review.user.username}/reviews/${review.id}`;
 }
 
-export function ReviewCard({ review, hideMovie = false, hideUser = false, excerpt = false }: ReviewCardProps) {
+export function ReviewCard({ review, hideMovie = false, hideUser = false, excerpt = false, likeable = false, className = "py-6" }: ReviewCardProps) {
   const { movie, user } = review;
   const { user: me } = useAuth();
   const [revealed, setRevealed] = useState(false);
@@ -42,7 +49,7 @@ export function ReviewCard({ review, hideMovie = false, hideUser = false, excerp
   const sharedFrom = review.together?.sharedText ? review.together.invitedBy : null;
 
   return (
-    <article className="group flex items-start gap-5 sm:gap-6 py-6">
+    <article className={`group flex items-start gap-5 sm:gap-6 ${className}`}>
       {!hideMovie && (
         <Link href={filmHref(movie)} className="w-16 sm:w-[72px] shrink-0">
           <Poster title={movie.title} posterPath={movie.posterPath} size="w185" sizes="72px" />
@@ -129,7 +136,30 @@ export function ReviewCard({ review, hideMovie = false, hideUser = false, excerp
             ver review completa
           </Link>
         )}
+
+        {/* só registro com nota não tem review para curtir */}
+        {likeable && review.text && <CardLike review={review} isOwn={isOwn} />}
       </div>
     </article>
+  );
+}
+
+/** curtir a review direto da lista; cada card busca as próprias curtidas */
+function CardLike({ review, isOwn }: { review: MovieReview; isOwn: boolean }) {
+  const { status } = useAuth();
+  const engagement = useFetch(status === "loading" ? null : review.id, getReviewEngagement);
+  return (
+    <div className="mt-3 empty:hidden">
+      <ReviewLikeButton
+        reviewId={review.id}
+        href={reviewHref(review)}
+        isOwn={isOwn}
+        engagement={engagement.data}
+        onChange={engagement.setData}
+        like={likeReview}
+        unlike={unlikeReview}
+        compact
+      />
+    </div>
   );
 }
