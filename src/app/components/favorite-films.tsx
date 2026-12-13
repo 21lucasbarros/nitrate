@@ -200,14 +200,10 @@ function Editor({ initial, onClose, onSaved }: { initial: Movie[]; onClose: () =
           className={slots.full ? "opacity-60" : ""}
           inputProps={{ id: SEARCH_ID, disabled: slots.full }}
         />
-        {searching && (
+        {/* enquanto busca, só o spinner dentro do campo; a lista abre quando chegam os resultados */}
+        {searching && results.data && (
           <ul className="absolute inset-x-0 top-full z-30 mt-2 max-h-80 overflow-y-auto flex flex-col p-1.5 rounded-lg bg-surface ring-1 ring-foreground/10 shadow-2xl shadow-black/60">
-            {results.loading && !results.data && (
-              <li className="flex items-center gap-2 px-3 py-3 text-sm text-brand-slate">
-                <CircleNotchIcon size={16} className="animate-spin" /> Buscando…
-              </li>
-            )}
-            {results.data?.slice(0, 8).map((result) => {
+            {results.data.slice(0, 8).map((result) => {
               const already = isPicked(result.id);
               return (
                 <li key={result.tmdbId}>

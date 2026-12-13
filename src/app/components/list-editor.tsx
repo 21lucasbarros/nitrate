@@ -214,14 +214,10 @@ function Editor({ list, initialMovies, save: saveList, official, onClose, onSave
           className="flex-1 min-w-0"
         />
       </div>
-      {debounced.length >= MIN_QUERY && (
+      {/* enquanto busca, só o spinner dentro do campo; a lista abre quando chegam os resultados */}
+      {debounced.length >= MIN_QUERY && results.data && (
         <ul className="mt-2 max-h-56 overflow-y-auto flex flex-col">
-          {results.loading && !results.data && (
-            <li className="flex items-center gap-2 px-3 py-3 text-sm text-brand-slate">
-              <CircleNotchIcon size={16} className="animate-spin" /> Buscando…
-            </li>
-          )}
-          {results.data?.slice(0, 8).map((result) => {
+          {results.data.slice(0, 8).map((result) => {
             const already = result.id !== null && keys.has(`${isSeries ? "S" : "M"}${result.id}`);
             return (
               <li key={result.tmdbId}>
