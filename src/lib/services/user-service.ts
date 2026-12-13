@@ -83,6 +83,19 @@ export function markNotificationsRead(): Promise<void> {
   return apiFetch<void>("/users/me/notifications/read", { method: "POST" });
 }
 
+// dispensar tira do sino, mas o aviso continua guardado (o radar não avisa da mesma estreia de novo)
+export function dismissNotifications(ids: number[]): Promise<void> {
+  return apiFetch<void>("/users/me/notifications/dismiss", { method: "POST", body: JSON.stringify({ ids }) });
+}
+
+export function dismissAllNotifications(): Promise<void> {
+  return apiFetch<void>("/users/me/notifications", { method: "DELETE" });
+}
+
+export function restoreNotifications(ids: number[]): Promise<void> {
+  return apiFetch<void>("/users/me/notifications/restore", { method: "POST", body: JSON.stringify({ ids }) });
+}
+
 export function getMyRecommendations(): Promise<Recommendation[]> {
   return apiFetch<Recommendation[]>("/users/me/recommendations");
 }

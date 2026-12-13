@@ -18,6 +18,9 @@ import {
   getMyNotifications,
   getUnreadNotificationsCount,
   markNotificationsRead,
+  dismissNotifications,
+  dismissAllNotifications,
+  restoreNotifications,
 } from "@/lib/services/user-service";
 import type { AppNotification } from "@/lib/types/user";
 import { filmHref } from "@/utils/movie-link";
@@ -121,19 +124,33 @@ export function NotificationBell() {
     setRemoved(null);
   };
 
-  // TODO(backend): DELETE /users/me/notifications/{id} e DELETE /users/me/notifications (com ids); por ora só some da lista
-  const remove = (ids: number[]) => {
+  const putBack = (items: AppNotification[]) =>
+    list.setData((prev) => [...(prev ?? []), ...items].sort(byNewest));
+
+  // some da lista na hora; se o servidor falhar, volta. `everything`: o Limpar tudo, que leva também as antigas fora da lista
+  const remove = (ids: number[], everything = false) => {
     if (!list.data || ids.length === 0) return;
     const idSet = new Set(ids);
-    setRemoved(list.data.filter((n) => idSet.has(n.id)));
+    const gone = list.data.filter((n) => idSet.has(n.id));
+    setRemoved(gone);
     list.setData((prev) => (prev ?? []).filter((n) => !idSet.has(n.id)));
     setConfirmClear(false);
+    (everything ? dismissAllNotifications() : dismissNotifications(ids)).catch(() => {
+      putBack(gone);
+      setRemoved(null);
+    });
   };
 
+  // no Desfazer do Limpar tudo, voltam as que estavam na lista; as antigas fora dela continuam dispensadas
   const undo = () => {
     if (!removed) return;
-    list.setData((prev) => [...(prev ?? []), ...removed].sort(byNewest));
+    const back = removed;
+    putBack(back);
     setRemoved(null);
+    restoreNotifications(back.map((n) => n.id)).catch(() => {
+      const idSet = new Set(back.map((n) => n.id));
+      list.setData((prev) => (prev ?? []).filter((n) => !idSet.has(n.id)));
+    });
   };
 
   const all = list.data ?? [];
@@ -151,7 +168,7 @@ export function NotificationBell() {
               <span className="text-brand-slate">{clearLabel}?</span>
               <button
                 type="button"
-                onClick={() => remove(visible.map((n) => n.id))}
+                onClick={() => remove(visible.map((n) => n.id), category === "all")}
                 className="px-2 py-1 rounded-full font-medium text-brand-orange hover:bg-brand-orange/10 transition-colors"
               >
                 Limpar
