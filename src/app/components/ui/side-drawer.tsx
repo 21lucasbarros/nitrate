@@ -9,6 +9,8 @@ interface SideDrawerProps {
   label: string;
   /** título e subtítulo no topo da gaveta */
   title: React.ReactNode;
+  /** barra fixa embaixo da gaveta (ex.: ações em lote) */
+  footer?: React.ReactNode;
   children: React.ReactNode;
 }
 
@@ -16,7 +18,7 @@ interface SideDrawerProps {
  * Gaveta lateral que entra pela direita, com a altura da tela.
  * Usa o <dialog> nativo, como o Modal: foco preso, Esc e clique fora fecham.
  */
-export function SideDrawer({ open, onClose, label, title, children }: SideDrawerProps) {
+export function SideDrawer({ open, onClose, label, title, footer, children }: SideDrawerProps) {
   const ref = useRef<HTMLDialogElement>(null);
 
   useEffect(() => {
@@ -53,7 +55,10 @@ export function SideDrawer({ open, onClose, label, title, children }: SideDrawer
               <XIcon size={20} />
             </button>
           </div>
-          <div className="flex-1 overflow-y-auto pb-[env(safe-area-inset-bottom)]">{children}</div>
+          <div className={`flex-1 overflow-y-auto ${footer ? "" : "pb-[env(safe-area-inset-bottom)]"}`}>{children}</div>
+          {footer && (
+            <div className="border-t border-foreground/5 pb-[env(safe-area-inset-bottom)]">{footer}</div>
+          )}
         </div>
       )}
     </dialog>

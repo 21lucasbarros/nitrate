@@ -2,7 +2,16 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { BellIcon, FilmReelIcon, TelevisionIcon, TrophyIcon, UsersIcon } from "@phosphor-icons/react";
+import {
+  ArrowCounterClockwiseIcon,
+  BellIcon,
+  FilmReelIcon,
+  TelevisionIcon,
+  TrashIcon,
+  TrophyIcon,
+  UsersIcon,
+  XIcon,
+} from "@phosphor-icons/react";
 import { useAuth } from "@/lib/auth-context";
 import { useFetch } from "@/lib/hooks/use-fetch";
 import {
@@ -28,11 +37,49 @@ const POLL_MS = 5 * 60 * 1000;
 
 const fetchNotifications = () => getMyNotifications();
 
+type Category = "all" | "releases" | "social" | "achievements";
+const CATEGORIES: { id: Category; label: string }[] = [
+  { id: "all", label: "Todas" },
+  { id: "releases", label: "Estreias" },
+  { id: "social", label: "Social" },
+  { id: "achievements", label: "Conquistas" },
+];
+
+function categoryOf(n: AppNotification): Exclude<Category, "all"> {
+  if (n.type === "ACHIEVEMENT") return "achievements";
+  if (n.type === "FOLLOW" || n.type === "COLLAB_INVITE" || n.type === "COLLAB_ACCEPTED") return "social";
+  return "releases";
+}
+
+/** agrupa por Hoje, Esta semana e Anteriores, mantendo a ordem da lista */
+function groupByDate(list: AppNotification[]) {
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  const weekAgo = today.getTime() - 6 * 24 * 60 * 60 * 1000;
+  const groups = [
+    { label: "Hoje", items: [] as AppNotification[] },
+    { label: "Esta semana", items: [] as AppNotification[] },
+    { label: "Anteriores", items: [] as AppNotification[] },
+  ];
+  for (const n of list) {
+    const t = new Date(n.createdAt).getTime();
+    groups[t >= today.getTime() ? 0 : t >= weekAgo ? 1 : 2].items.push(n);
+  }
+  return groups.filter((g) => g.items.length > 0);
+}
+
+const byNewest = (a: AppNotification, b: AppNotification) => b.createdAt.localeCompare(a.createdAt);
+
 /** Sino do header: estreias da watchlist e episódios novos (Radar de Estreias), seguidores novos, convites de review em conjunto e conquistas ganhas, numa gaveta à direita. */
 export function NotificationBell() {
   const [open, setOpen] = useState(false);
   const [unread, setUnread] = useState(0);
   const list = useFetch(open ? "me" : null, fetchNotifications);
+
+  const [category, setCategory] = useState<Category>("all");
+  const [confirmClear, setConfirmClear] = useState(false);
+  // o que acabou de sair da lista, para o Desfazer
+  const [removed, setRemoved] = useState<AppNotification[] | null>(null);
 
   // contador de não lidas: na montagem e de tempos em tempos
   useEffect(() => {
@@ -55,10 +102,120 @@ export function NotificationBell() {
     if (hasUnreadInList) markNotificationsRead().catch(() => {});
   }, [hasUnreadInList]);
 
+  // o aviso de Desfazer some sozinho
+  useEffect(() => {
+    if (!removed) return;
+    const timeout = setTimeout(() => setRemoved(null), 6000);
+    return () => clearTimeout(timeout);
+  }, [removed]);
+
   const openDrawer = () => {
     setUnread(0);
     setOpen(true);
   };
+
+  const closeDrawer = () => {
+    setOpen(false);
+    setCategory("all");
+    setConfirmClear(false);
+    setRemoved(null);
+  };
+
+  // TODO(backend): DELETE /users/me/notifications/{id} e DELETE /users/me/notifications (com ids); por ora só some da lista
+  const remove = (ids: number[]) => {
+    if (!list.data || ids.length === 0) return;
+    const idSet = new Set(ids);
+    setRemoved(list.data.filter((n) => idSet.has(n.id)));
+    list.setData((prev) => (prev ?? []).filter((n) => !idSet.has(n.id)));
+    setConfirmClear(false);
+  };
+
+  const undo = () => {
+    if (!removed) return;
+    list.setData((prev) => [...(prev ?? []), ...removed].sort(byNewest));
+    setRemoved(null);
+  };
+
+  const all = list.data ?? [];
+  // com um filtro ativo, limpar apaga só o que está na tela
+  const visible = category === "all" ? all : all.filter((n) => categoryOf(n) === category);
+  const clearLabel = category === "all" ? "Limpar tudo" : "Limpar estas";
+
+  const header = (
+    <>
+      <div className="flex items-center gap-2 min-h-7">
+        <p className="font-semibold">Notificações</p>
+        {visible.length > 0 && (
+          confirmClear ? (
+            <span className="ml-auto flex items-center gap-1 text-xs">
+              <span className="text-brand-slate">{clearLabel}?</span>
+              <button
+                type="button"
+                onClick={() => remove(visible.map((n) => n.id))}
+                className="px-2 py-1 rounded-full font-medium text-brand-orange hover:bg-brand-orange/10 transition-colors"
+              >
+                Limpar
+              </button>
+              <button
+                type="button"
+                onClick={() => setConfirmClear(false)}
+                className="px-2 py-1 rounded-full text-brand-slate hover:text-foreground hover:bg-foreground/5 transition-colors"
+              >
+                Cancelar
+              </button>
+            </span>
+          ) : (
+            <button
+              type="button"
+              onClick={() => setConfirmClear(true)}
+              className="ml-auto flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs text-brand-slate hover:text-foreground hover:bg-foreground/5 transition-colors"
+            >
+              <TrashIcon size={14} />
+              {clearLabel}
+            </button>
+          )
+        )}
+      </div>
+      {all.length > 0 && (
+        <div className="mt-3 -mx-1 flex gap-1.5 overflow-x-auto">
+          {CATEGORIES.map((c) => (
+            <button
+              key={c.id}
+              type="button"
+              onClick={() => {
+                setCategory(c.id);
+                setConfirmClear(false);
+              }}
+              aria-pressed={category === c.id}
+              className={`shrink-0 px-3 py-1 rounded-full text-xs transition-colors ${
+                category === c.id
+                  ? "bg-foreground text-background font-medium"
+                  : "bg-foreground/5 text-brand-slate hover:text-foreground"
+              }`}
+            >
+              {c.label}
+            </button>
+          ))}
+        </div>
+      )}
+    </>
+  );
+
+  const undoBar = removed && (
+    <div className="flex items-center gap-3 px-5 py-3 text-sm">
+      <span className="flex-1 text-brand-slate">
+        {removed.length === 1 ? "1 notificação removida" : `${removed.length} notificações removidas`}
+      </span>
+      <button
+        type="button"
+        onClick={undo}
+        className="flex items-center gap-1.5 font-medium text-brand-orange hover:underline"
+      >
+        <ArrowCounterClockwiseIcon size={14} />
+        Desfazer
+      </button>
+    </div>
+  );
 
   return (
     <>
@@ -78,18 +235,14 @@ export function NotificationBell() {
 
       <SideDrawer
         open={open}
-        onClose={() => setOpen(false)}
+        onClose={closeDrawer}
         label="Notificações"
-        title={
-          <>
-            <p className="font-semibold">Notificações</p>
-            <p className="mt-0.5 text-xs text-brand-slate">Estreias da sua watchlist, novos seguidores, reviews em conjunto e conquistas.</p>
-          </>
-        }
+        title={header}
+        footer={undoBar || undefined}
       >
         {!list.data ? (
           <p className="px-5 py-6 text-sm text-brand-slate/70">{list.error ? "Não foi possível carregar." : "Carregando…"}</p>
-        ) : list.data.length === 0 ? (
+        ) : all.length === 0 ? (
           <div className="px-6 py-14 flex flex-col items-center text-center">
             <BellIcon size={36} weight="light" className="text-brand-slate/40" />
             <p className="mt-4 text-sm text-brand-slate leading-relaxed">
@@ -98,24 +251,41 @@ export function NotificationBell() {
               quando uma série que você acompanha ganhar temporada nova.
             </p>
           </div>
+        ) : visible.length === 0 ? (
+          <p className="px-5 py-10 text-center text-sm text-brand-slate/70">Nada nesta categoria.</p>
         ) : (
-          <ul>
-            {list.data.map((n) => (
-              <NotificationItem key={n.id} notification={n} onSelect={() => setOpen(false)} />
-            ))}
-          </ul>
+          groupByDate(visible).map((g) => (
+            <section key={g.label}>
+              <h3 className="sticky top-0 z-10 px-5 pt-4 pb-1.5 bg-surface text-[11px] font-semibold uppercase tracking-wider text-brand-slate/70">
+                {g.label}
+              </h3>
+              <ul>
+                {g.items.map((n) => (
+                  <NotificationItem key={n.id} notification={n} onSelect={closeDrawer} onDismiss={() => remove([n.id])} />
+                ))}
+              </ul>
+            </section>
+          ))
         )}
       </SideDrawer>
     </>
   );
 }
 
-function NotificationItem({ notification: n, onSelect }: { notification: AppNotification; onSelect: () => void }) {
-  if (n.type === "ACHIEVEMENT") return <AchievementItem notification={n} onSelect={onSelect} />;
+/** o X que tira a notificação da lista */
+interface RowExtras {
+  onDismiss?: () => void;
+}
+
+function NotificationItem({ notification: n, onSelect, ...extras }: {
+  notification: AppNotification;
+  onSelect: () => void;
+} & RowExtras) {
+  if (n.type === "ACHIEVEMENT") return <AchievementItem notification={n} onSelect={onSelect} {...extras} />;
 
   if (n.type === "FOLLOW") {
     return (
-      <NotificationRow href={`/u/${n.actor.username}`} read={n.read} onSelect={onSelect}>
+      <NotificationRow href={`/u/${n.actor.username}`} read={n.read} onSelect={onSelect} {...extras}>
         <div className="w-10 shrink-0 flex justify-center">
           <Avatar name={n.actor.name} username={n.actor.username} avatar={n.actor.avatar} size="md" />
         </div>
@@ -144,7 +314,7 @@ function NotificationItem({ notification: n, onSelect }: { notification: AppNoti
       ? inviteHref
       : `/u/${n.actor.username}/${c.series ? "series" : "reviews"}/${c.inviteeReviewId}`;
     return (
-      <NotificationRow href={href} read={n.read} onSelect={onSelect}>
+      <NotificationRow href={href} read={n.read} onSelect={onSelect} {...extras}>
         <div className="relative w-10 shrink-0">
           <Poster title={title} posterPath={poster} size="w185" sizes="40px" />
           <span className="absolute -bottom-1.5 -right-1.5 rounded-full ring-2 ring-background">
@@ -176,7 +346,7 @@ function NotificationItem({ notification: n, onSelect }: { notification: AppNoti
 
   if (n.type === "SERIES_PREMIERE" || n.type === "SERIES_SEASON" || n.type === "SERIES_EPISODE") {
     return (
-      <NotificationRow href={seriesHref(n.series)} read={n.read} onSelect={onSelect}>
+      <NotificationRow href={seriesHref(n.series)} read={n.read} onSelect={onSelect} {...extras}>
         <div className="w-10 shrink-0">
           <Poster title={n.series.name} posterPath={n.series.posterPath} size="w185" sizes="40px" />
         </div>
@@ -203,7 +373,7 @@ function NotificationItem({ notification: n, onSelect }: { notification: AppNoti
 
   const cinema = n.type === "CINEMA";
   return (
-    <NotificationRow href={filmHref(n.movie)} read={n.read} onSelect={onSelect}>
+    <NotificationRow href={filmHref(n.movie)} read={n.read} onSelect={onSelect} {...extras}>
       <div className="w-10 shrink-0">
         <Poster title={n.movie.title} posterPath={n.movie.posterPath} size="w185" sizes="40px" />
       </div>
@@ -225,10 +395,10 @@ function NotificationItem({ notification: n, onSelect }: { notification: AppNoti
 }
 
 /** conquista nova: o emblema da relíquia (ou a foto da pessoa) e o caminho até a aba Conquistas do perfil */
-function AchievementItem({ notification: n, onSelect }: {
+function AchievementItem({ notification: n, onSelect, ...extras }: {
   notification: Extract<AppNotification, { type: "ACHIEVEMENT" }>;
   onSelect: () => void;
-}) {
+} & RowExtras) {
   const { user } = useAuth();
   const a = n.achievement;
   const href = user ? `/u/${user.username}?tab=conquistas` : "/";
@@ -236,7 +406,7 @@ function AchievementItem({ notification: n, onSelect }: {
   const subject = a.person;
 
   return (
-    <NotificationRow href={href} read={n.read} onSelect={onSelect}>
+    <NotificationRow href={href} read={n.read} onSelect={onSelect} {...extras}>
       <div className="w-10 shrink-0 flex justify-center">
         {relic ? (
           <RelicEmblem relic={relic} size="sm" secret={a.type === "RELIQUIA_SECRETA"} />
@@ -267,22 +437,32 @@ function AchievementItem({ notification: n, onSelect }: {
   );
 }
 
-function NotificationRow({ href, read, onSelect, children }: {
+function NotificationRow({ href, read, onSelect, onDismiss, children }: {
   href: string;
   read: boolean;
   onSelect: () => void;
   children: React.ReactNode;
-}) {
+} & RowExtras) {
   return (
-    <li>
+    <li className="group relative">
       <Link
         href={href}
         onClick={onSelect}
-        className={`flex gap-3 px-5 py-3.5 hover:bg-surface-strong transition-colors ${read ? "" : "bg-brand-orange/5"}`}
+        className={`flex gap-3 px-5 py-3.5 hover:bg-surface-strong transition-colors ${onDismiss ? "pr-11" : ""} ${read ? "" : "bg-brand-orange/5"}`}
       >
         {children}
         {!read && <span className="mt-1.5 w-2 h-2 shrink-0 rounded-full bg-brand-orange" aria-label="Nova" />}
       </Link>
+      {onDismiss && (
+        <button
+          type="button"
+          onClick={onDismiss}
+          aria-label="Dispensar notificação"
+          className="absolute top-2.5 right-2.5 p-1.5 rounded-full text-brand-slate hover:text-foreground hover:bg-foreground/10 transition-[opacity,color,background-color] pointer-fine:opacity-0 pointer-fine:group-hover:opacity-100 focus-visible:opacity-100"
+        >
+          <XIcon size={14} />
+        </button>
+      )}
     </li>
   );
 }
