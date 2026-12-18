@@ -39,10 +39,20 @@ export default function Header({ variant = "auto" }: { variant?: HeaderVariant }
 
   return (
     <header
-      className={`fixed top-0 w-full z-50 border-b transition-[background-color,border-color] duration-300 ${
-        transparent ? "bg-transparent border-transparent" : "bg-background/85 backdrop-blur-md border-foreground/5"
+      className={`group/header fixed top-0 w-full z-50 border-b transition-[background-color,border-color] duration-300 ${
+        transparent
+          ? "bg-transparent border-transparent text-shadow-xs text-shadow-black/40"
+          : "bg-background/85 backdrop-blur-md border-foreground/5"
       }`}
     >
+      {/* transparente sobre a cena: ao passar o mouse (ou focar pelo teclado) desce uma sombra
+          que some num degradê abaixo do header, para os links não brigarem com a imagem */}
+      <div
+        aria-hidden="true"
+        className={`absolute inset-x-0 top-0 h-28 -z-10 pointer-events-none bg-linear-to-b from-background/80 via-background/45 to-transparent backdrop-blur-[6px] mask-b-from-35% opacity-0 transition-opacity duration-300 ease-out ${
+          transparent ? "group-hover/header:opacity-100 group-hover/header:duration-500 group-focus-within/header:opacity-100" : ""
+        }`}
+      />
       <div className="max-w-[1100px] mx-auto px-4 sm:px-6 h-16 flex items-center gap-4 sm:gap-6">
         <Link
           href="/"
