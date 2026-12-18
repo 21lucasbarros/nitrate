@@ -2,6 +2,12 @@
 # acabava com a memória da máquina. Aqui o lint roda, a imagem vai para o GHCR e o Coolify só
 # baixa a imagem pronta e reinicia o container.
 #
+# Quem dispara o deploy é a própria VPS: um timer do systemd (nitrate-deploy.timer, script em
+# /usr/local/bin/nitrate-deploy-poll) confere a cada minuto o digest da tag latest no GHCR e chama o
+# Coolify pelo localhost quando ele muda. Antes o GitHub chamava o webhook do Coolify, mas os runners
+# às vezes não alcançam a VPS. Como o repositório é público, um runner self-hosted na VPS não é uma
+# opção: um PR de fork poderia rodar código nela.
+#
 # As actions ficam fixadas pelo SHA do commit (a tag pode ser movida para outro código; o SHA não).
 # Para atualizar: git ls-remote https://github.com/<dono>/<repo> refs/tags/<tag> (em tag anotada, a linha ^{}).
 name: Deploy
@@ -66,11 +72,10 @@ jobs:
   deploy:
     needs: image
     runs-on: ubuntu-latest
-    # os secrets do Coolify ficam no environment "production" (Settings → Environments), que pode
-    # exigir aprovação e aceitar só a branch main
-    environment: production
     steps:
-      # o que vai para o ar: a imagem desta execução, pelo SHA e pelo digest
+      # o que vai para o ar: a imagem desta execução, pelo SHA e pelo digest. A VPS percebe a latest
+      # nova em até um minuto e o Coolify baixa a tag configurada no aplicativo (latest). Para voltar
+      # a uma versão, troque a tag no Coolify pelo SHA desejado.
       - name: Imagem
         env:
           DIGEST: ${{ needs.image.outputs.digest }}
@@ -79,24 +84,6 @@ jobs:
             echo "### Imagem publicada"
             echo "- \`$IMAGE:$GITHUB_SHA\`"
             echo "- \`$IMAGE@$DIGEST\`"
+            echo
+            echo "A VPS dispara o deploy no Coolify em até 1 minuto (\`journalctl -u nitrate-deploy\`)."
           } >> "$GITHUB_STEP_SUMMARY"
-
-      # o webhook de deploy do aplicativo no Coolify (aba Webhooks) e um token de API com permissão de deploy.
-      # O webhook não recebe a tag: o Coolify baixa a tag configurada no aplicativo (latest), que neste
-      # momento aponta para a mesma imagem de $IMAGE:$GITHUB_SHA. Para voltar a uma versão, troque a
-      # tag no Coolify pelo SHA desejado.
-      - name: Coolify
-        env:
-          COOLIFY_WEBHOOK: ${{ secrets.COOLIFY_WEBHOOK }}
-          COOLIFY_TOKEN: ${{ secrets.COOLIFY_TOKEN }}
-        run: |
-          if [ -z "$COOLIFY_WEBHOOK" ] || [ -z "$COOLIFY_TOKEN" ]; then
-            echo "::warning::COOLIFY_WEBHOOK ou COOLIFY_TOKEN não configurados: a imagem foi publicada, mas o deploy não foi disparado"
-            exit 0
-          fi
-          echo "Deploy de $IMAGE:$GITHUB_SHA (latest)"
-          # a partir do Coolify 4.7 o webhook de deploy só aceita POST
-          # o runner às vezes não alcança a VPS (já houve queda de rede de alguns minutos): desiste de
-          # conectar em 15 s e tenta de novo, a cada 30 s, por até 6 minutos, antes de falhar o deploy
-          curl --fail-with-body -sS --connect-timeout 15 --max-time 60 --retry 8 --retry-delay 30 --retry-max-time 360 --retry-connrefused \
-            -X POST -H "Authorization: Bearer $COOLIFY_TOKEN" "$COOLIFY_WEBHOOK"
