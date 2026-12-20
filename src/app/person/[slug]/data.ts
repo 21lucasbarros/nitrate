@@ -10,10 +10,15 @@ export function getPerson(ref: string) {
   return fetchPublicOrNotFound<PersonDetail>(`/people/${ref}`);
 }
 
-/** Uma cena do filme que marca a carreira dela, para o fundo do topo. Sem cena, null e o topo usa a foto. */
+/**
+ * Uma cena do filme que marca a carreira dela, para o fundo do topo: a principal do TMDB, a mesma da
+ * página do filme, trocada no backend quando é uma cópia ampliada e borrada. Com o backend antigo
+ * (sem /scene), a primeira das cenas. Sem cena, null e o topo usa a foto.
+ */
 export async function getScene(person: PersonDetail | null): Promise<PersonScene | null> {
   const credit = person ? signatureFilm(person) : null;
   if (!credit) return null;
-  const path = (await fetchForMetadata<MovieBackdrops>(`/movies/tmdb/${credit.tmdbId}/backdrops`))?.backdrops[0];
+  const scene = await fetchForMetadata<{ path: string | null }>(`/movies/tmdb/${credit.tmdbId}/scene`);
+  const path = scene ? scene.path : (await fetchForMetadata<MovieBackdrops>(`/movies/tmdb/${credit.tmdbId}/backdrops`))?.backdrops[0];
   return path ? { path, credit } : null;
 }
