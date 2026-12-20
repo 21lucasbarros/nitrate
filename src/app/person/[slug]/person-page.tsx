@@ -7,7 +7,6 @@ import { CircleNotchIcon, CrownIcon, EyeSlashIcon, StarIcon, TrophyIcon } from "
 
 import Header from "@/app/components/header";
 import { MovieGrid } from "@/app/components/movie-grid";
-import { PersonPhoto } from "@/app/components/ui/person-photo";
 import { ProgressRing } from "@/app/components/ui/progress-ring";
 import { formatScore } from "@/app/components/ui/rating-meter";
 import { ApiError } from "@/lib/api-client";
@@ -15,14 +14,16 @@ import { useAuth } from "@/lib/auth-context";
 import { useFetch } from "@/lib/hooks/use-fetch";
 import { getPerson, getPersonProgress } from "@/lib/services/person-service";
 import { departmentLabel, isSuperfan, type PersonCredit, type PersonDetail, type PersonProgress } from "@/types/person";
-import { shortDate } from "@/utils/format";
 import { movieHref } from "@/utils/movie-link";
 import { seriesHref } from "@/utils/series-link";
 
-const BIO_PREVIEW = 420;
+import { directsFirst, type PersonScene } from "./known-for";
+import { PersonHero, type HeroStat } from "./person-hero";
 
-/** `initial`: a pessoa já buscada no servidor, para a página sair com o conteúdo no HTML */
-export default function PersonPage({ initial }: { initial: PersonDetail | null }) {
+const CONTAINER = "px-6 md:px-12 xl:px-24 max-w-[1400px] mx-auto";
+
+/** `initial`: a pessoa já buscada no servidor, para a página sair com o conteúdo no HTML; `scene`, a cena do topo */
+export default function PersonPage({ initial, scene }: { initial: PersonDetail | null; scene: PersonScene | null }) {
   // slug ("ben-stiller") ou, nos links antigos, o id do TMDB (o layout redireciona para o slug)
   const params = useParams<{ slug: string }>();
   const ref = /^[a-z0-9-]{1,100}$/i.test(params.slug) ? params.slug : null;
@@ -36,118 +37,55 @@ export default function PersonPage({ initial }: { initial: PersonDetail | null }
   return (
     <div className="min-h-screen bg-background text-foreground font-sans">
       <Header />
-      <main className="pt-28 sm:pt-32 pb-24 px-6 md:px-12 xl:px-24 max-w-[1400px] mx-auto">
+      <main className="pb-24">
         {notFound ? (
-          <div className="py-32 text-center">
+          <div className="pt-60 pb-32 text-center">
             <h1 className="text-3xl font-medium tracking-tight">Pessoa não encontrada.</h1>
             <Link href="/movies" className="inline-block mt-6 text-brand-blue hover:underline">Voltar para a busca</Link>
           </div>
         ) : !person.data ? (
-          <div className="py-32 flex justify-center text-brand-slate/40">
+          <div className="pt-60 pb-32 flex justify-center text-brand-slate/40">
             {person.error ? "Não foi possível carregar esta pessoa." : <CircleNotchIcon size={32} className="animate-spin" />}
           </div>
         ) : (
-          <PersonView person={person.data} progress={progress.data ?? null} />
+          <PersonView person={person.data} progress={progress.data ?? null} scene={scene} />
         )}
       </main>
     </div>
   );
 }
 
-function PersonView({ person, progress }: { person: PersonDetail; progress: PersonProgress | null }) {
+function PersonView({ person, progress, scene }: {
+  person: PersonDetail;
+  progress: PersonProgress | null;
+  scene: PersonScene | null;
+}) {
   const { user: me } = useAuth();
-  const [bioExpanded, setBioExpanded] = useState(false);
   const watched = useMemo(() => watchedSets(progress), [progress]);
 
-  // quem dirigiu vê primeiro o que dirigiu; atores, onde atuaram.
-  // o departamento do TMDB nem sempre ajuda (ex.: James Gunn está como "Writing")
-  const directsFirst =
-    person.department === "Directing" || (person.department !== "Acting" && person.directed.length > 0);
+  const director = directsFirst(person);
   const sections: FilmographySection[] = [
     { id: "directed", title: "Dirigiu", credits: person.directed.filter((c) => !c.documentary) },
     { id: "acted", title: "Atuou em", credits: person.acted.filter((c) => !c.documentary) },
   ];
-  if (!directsFirst) sections.reverse();
+  if (!director) sections.reverse();
   // documentários, shows e clipes numa aba à parte, depois dos filmes; dirigiu e atuou no mesmo conta uma vez
   sections.push({ id: "documentaries", title: "Documentários e clipes", credits: documentaries(person) });
   // as séries sempre depois dos filmes
   sections.push({ id: "series", title: "Séries", credits: person.series ?? [] });
 
-  const bio = person.biography?.trim() ?? "";
-  const longBio = bio.length > BIO_PREVIEW;
-  const stats = careerStats(person);
-  // o progresso entra no lugar do período em atividade, entre os filmes e a média
+  // os números do topo contam o ofício principal (a primeira aba), como o progresso no backend
+  const stats = careerStats(sections[0].credits);
+  // o progresso entra entre os filmes e a média
   const watchedStat = progress && progress.total > 0 ? progressStat(progress, me?.username ?? null) : null;
   if (watchedStat) stats.splice(stats.length > 0 ? 1 : 0, 0, watchedStat);
 
   return (
     <>
-      <section className="flex flex-col sm:flex-row sm:items-center gap-8 sm:gap-12 pb-12 border-b border-foreground/10">
-        <PersonPhoto
-          name={person.name}
-          profilePath={person.profilePath}
-          size="h632"
-          sizes="208px"
-          shape="portrait"
-          className="w-32 sm:w-40 md:w-52 shrink-0 shadow-2xl shadow-black/50"
-        />
-        <div className="min-w-0 flex flex-col justify-center">
-          <span className="text-xs font-bold tracking-[0.2em] uppercase text-brand-orange">
-            {directsFirst ? "Direção" : departmentLabel(person.department)}
-          </span>
-          <h1 className="text-4xl sm:text-5xl md:text-6xl font-semibold tracking-tighter leading-[0.95] mt-2">
-            {person.name}
-          </h1>
-          {person.birthday && (
-            <p className="mt-4 text-sm text-brand-slate/70">
-              Nascimento: {shortDate(person.birthday)}
-              {!person.deathday && <> · {age(person.birthday)} anos</>}
-              {person.deathday && <> · Falecimento: {shortDate(person.deathday)}</>}
-            </p>
-          )}
-          {stats.length > 0 && (
-            <dl className="mt-6 flex flex-wrap gap-x-8 gap-y-4">
-              {stats.map((stat) => {
-                const content = (
-                  <>
-                    <dd className="text-2xl font-semibold tracking-tight tabular-nums inline-flex items-center gap-1.5">
-                      {stat.icon}
-                      {stat.value}
-                    </dd>
-                    <dt className="mt-0.5 text-[11px] uppercase tracking-wider text-brand-slate/60">{stat.label}</dt>
-                  </>
-                );
-                return stat.href ? (
-                  <Link key={stat.label} href={stat.href} title={stat.title} className="block hover:[&_dd]:text-brand-orange [&_dd]:transition-colors">
-                    {content}
-                  </Link>
-                ) : (
-                  <div key={stat.label} title={stat.title}>
-                    {content}
-                  </div>
-                );
-              })}
-            </dl>
-          )}
-          {bio && (
-            <div className="mt-5 max-w-3xl">
-              <p className="text-base leading-relaxed text-foreground/80 font-light whitespace-pre-line">
-                {longBio && !bioExpanded ? `${bio.slice(0, BIO_PREVIEW).trimEnd()}…` : bio}
-              </p>
-              {longBio && (
-                <button
-                  onClick={() => setBioExpanded(!bioExpanded)}
-                  className="mt-2 text-sm font-medium text-brand-blue hover:underline"
-                >
-                  {bioExpanded ? "Mostrar menos" : "Ler mais"}
-                </button>
-              )}
-            </div>
-          )}
-        </div>
-      </section>
-
-      <Filmography sections={sections.filter((s) => s.credits.length > 0)} watched={watched} />
+      <PersonHero person={person} eyebrow={director ? "Direção" : departmentLabel(person.department)} stats={stats} scene={scene} />
+      <div className={CONTAINER}>
+        <Filmography sections={sections.filter((s) => s.credits.length > 0)} watched={watched} />
+      </div>
     </>
   );
 }
@@ -172,27 +110,17 @@ function documentaries(person: PersonDetail): PersonCredit[] {
   return [...unique.values()];
 }
 
-/** idade hoje a partir de "yyyy-mm-dd" */
-function age(birthday: string): number {
-  const [year, month, day] = birthday.split("-").map(Number);
-  const now = new Date();
-  const hadBirthday = now.getMonth() + 1 > month || (now.getMonth() + 1 === month && now.getDate() >= day);
-  return now.getFullYear() - year - (hadBirthday ? 0 : 1);
-}
+type Stat = HeroStat;
 
-interface Stat {
-  label: string;
-  value: React.ReactNode;
-  icon?: React.ReactNode;
-  href?: string;
-  title?: string;
-}
-
-/** números da carreira no topo: filmes e a média dos filmes no Nitrate (documentários e clipes ficam de fora, como no progresso) */
-function careerStats(person: PersonDetail): Stat[] {
-  const unique = new Map<number, PersonCredit>();
-  for (const credit of [...person.directed, ...person.acted]) if (!credit.documentary) unique.set(credit.tmdbId, credit);
-  const credits = [...unique.values()];
+/**
+ * Números da carreira no topo, do ofício principal: os filmes já lançados e a média deles no Nitrate.
+ * Contam como o progresso no backend (sem anunciados, documentários e clipes), para o "você viu 3 de 13"
+ * ao lado bater com o total; a aba continua mostrando os anunciados, com o "Em breve".
+ */
+function careerStats(main: PersonCredit[]): Stat[] {
+  const today = new Date().toISOString().slice(0, 10);
+  const released = main.filter((c) => c.releaseDate && c.releaseDate <= today);
+  const credits = [...new Map(released.map((c) => [c.tmdbId, c])).values()];
   const rated = credits.filter((c) => c.nitrateRating !== null);
 
   const stats: Stat[] = [];
@@ -314,16 +242,16 @@ function Filmography({ sections, watched }: { sections: FilmographySection[]; wa
 
   return (
     <section className="pt-10">
-      <div className="flex flex-col lg:flex-row lg:items-end lg:justify-between gap-5 pb-4 mb-6 border-b border-foreground/10">
+      <div className="flex flex-col xl:flex-row xl:items-end xl:justify-between gap-5 pb-4 mb-6 border-b border-foreground/10">
         {sections.length > 1 ? (
-          <div role="tablist" className="flex gap-6 -mb-4">
+          <div role="tablist" className="flex gap-6 -mb-4 -mx-6 px-6 xl:mx-0 xl:px-0 overflow-x-auto [scrollbar-width:none]">
             {sections.map((s) => (
               <button
                 key={s.id}
                 role="tab"
                 aria-selected={s.id === active.id}
                 onClick={() => setActiveId(s.id)}
-                className={`pb-4 text-sm font-medium border-b-2 transition-colors ${s.id === active.id ? "border-brand-orange text-foreground" : "border-transparent text-brand-slate hover:text-foreground"}`}
+                className={`shrink-0 whitespace-nowrap pb-4 text-sm font-medium border-b-2 transition-colors ${s.id === active.id ? "border-brand-orange text-foreground" : "border-transparent text-brand-slate hover:text-foreground"}`}
               >
                 {s.title}
                 <span className="ml-1.5 text-xs font-normal text-brand-slate/60 tabular-nums">{s.credits.length}</span>
@@ -336,7 +264,7 @@ function Filmography({ sections, watched }: { sections: FilmographySection[]; wa
           </h2>
         )}
 
-        <div className="flex gap-1.5 overflow-x-auto -mx-6 px-6 lg:mx-0 lg:px-0 [scrollbar-width:none]">
+        <div className="flex gap-1.5 overflow-x-auto -mx-6 px-6 xl:mx-0 xl:px-0 [scrollbar-width:none]">
           {seen && (
             <>
               <button

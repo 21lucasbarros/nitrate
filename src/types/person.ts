@@ -18,6 +18,7 @@ export interface PersonCredit {
   releaseDate: string | null; // yyyy-mm-dd
   posterPath: string | null;
   role: string | null; // personagem ou função
+  billing?: number | null; // só no elenco: posição nos créditos, 0 = protagonista (o backend antigo não manda)
   tmdbRating: number | null; // 0 a 10; null com poucos votos
   tmdbVotes: number;
   nitrateRating: number | null; // média de 0,5 a 5; null se ninguém deu nota no Nitrate
