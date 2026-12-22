@@ -60,6 +60,56 @@ body {
   font-family: var(--font-geist-sans), Arial, Helvetica, sans-serif;
 }
 
+/* rolagens internas (modais, menus, listas): barra fina e translúcida no lugar da nativa, que destoa do painel;
+   o :where não pesa, então quem esconde a barra ([scrollbar-width:none]) continua escondendo */
+:where(body *) {
+  scrollbar-width: thin;
+  scrollbar-color: rgb(236 237 238 / 0.14) transparent;
+}
+
+:where(body *):hover {
+  scrollbar-color: rgb(236 237 238 / 0.28) transparent;
+}
+
+/* esmaece o conteúdo nas bordas por onde ainda dá para rolar; sem suporte a scroll-timeline, fica sem o esmaecido */
+@supports (animation-timeline: scroll()) {
+  .scroll-fade {
+    --fade-top: 0px;
+    --fade-bottom: 0px;
+    mask-image: linear-gradient(to bottom, transparent, #000 var(--fade-top), #000 calc(100% - var(--fade-bottom)), transparent);
+    animation: scroll-fade linear both;
+    animation-timeline: scroll(self);
+  }
+}
+
+@property --fade-top {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+
+@property --fade-bottom {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+
+@keyframes scroll-fade {
+  0% {
+    --fade-top: 0px;
+    --fade-bottom: 32px;
+  }
+  8%,
+  92% {
+    --fade-top: 32px;
+    --fade-bottom: 32px;
+  }
+  100% {
+    --fade-top: 32px;
+    --fade-bottom: 0px;
+  }
+}
+
 /* modal: trava a rolagem da página por trás e anima a entrada */
 body:has(dialog[open]) {
   overflow: hidden;

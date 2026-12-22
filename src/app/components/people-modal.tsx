@@ -95,7 +95,7 @@ function PeopleList({ users, empty, onSelect }: { users: UserSummary[] | null; e
         </div>
       )}
 
-      <div className="flex-1 min-h-0 overflow-y-auto">
+      <div className="scroll-fade flex-1 min-h-0 overflow-y-auto overscroll-contain">
         {!filtered ? (
           <ul className="divide-y divide-foreground/5">
             {Array.from({ length: 6 }, (_, i) => (
