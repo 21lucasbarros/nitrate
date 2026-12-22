@@ -57,6 +57,13 @@ export default function Header({ variant = "auto" }: { variant?: HeaderVariant }
         <Link
           href="/"
           aria-label="Nitrate"
+          // já na página inicial o Link não faz nada: sobe para o topo
+          onClick={(e) => {
+            if (pathname !== "/") return;
+            e.preventDefault();
+            const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+            window.scrollTo({ top: 0, behavior: reduce ? "auto" : "smooth" });
+          }}
           className="text-xl font-bold tracking-tighter uppercase flex items-center gap-1 text-foreground shrink-0"
         >
           {logoEgg === "dream-big" ? (
