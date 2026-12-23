@@ -33,10 +33,16 @@ const RECENT_POSTERS = 6;
 const RECENT_TEXTS = 3;
 const ONE_PER_PERSON_ABOVE = 4;
 const FEED_LIMIT = 30;
+// seguindo muita gente, o feed vem com poucos registros de cada pessoa: a maratona de uma não
+// ocupa as 30 vagas e esconde o último registro das outras (a fileira mostra um por pessoa).
+// Mais de um para "O que eles escreveram" ainda achar reviews escritas
+const FEED_PER_PERSON = 3;
 const fetchRecent = cachedFetcher(() => getRecentReviews(RECENT_LIMIT), 5 * 60 * 1000);
 const fetchFeed = () => getMyFeed(FEED_LIMIT);
+const fetchFeedPerPerson = () => getMyFeed(FEED_LIMIT, FEED_PER_PERSON);
 const fetchSeriesRecent = cachedFetcher(() => getRecentSeriesReviews(RECENT_LIMIT), 5 * 60 * 1000);
 const fetchSeriesFeed = () => getMySeriesFeed(FEED_LIMIT);
+const fetchSeriesFeedPerPerson = () => getMySeriesFeed(FEED_LIMIT, FEED_PER_PERSON);
 const fetchRetroMonths = () => getMyRetrospectiveMonths();
 const fetchRecommendations = () => getMyRecommendations();
 const fetchSimilar = () => getSimilarUsers();
@@ -61,10 +67,18 @@ export default function UserHome({ user }: { user: UserProfile }) {
   const watchlist = useFetch(user.username, getUserWatchlist);
   const seriesWatchlist = useFetch(user.username, getUserSeriesWatchlist);
   const followsSomeone = user.followingCount > 0;
-  const feed = useFetch(followsSomeone ? `${user.username}:${user.followingCount}` : null, fetchFeed);
+  // seguindo pouca gente, a fileira mostra tudo o que elas viram; seguindo muita, o último de cada uma
+  const onePerPerson = user.followingCount > ONE_PER_PERSON_ABOVE;
+  const feed = useFetch(
+    followsSomeone ? `${user.username}:${user.followingCount}` : null,
+    onePerPerson ? fetchFeedPerPerson : fetchFeed,
+  );
   const community = useFetch(followsSomeone ? null : "recent", fetchRecent);
   const activity = followsSomeone ? feed : community;
-  const seriesFeed = useFetch(followsSomeone ? `${user.username}:${user.followingCount}` : null, fetchSeriesFeed);
+  const seriesFeed = useFetch(
+    followsSomeone ? `${user.username}:${user.followingCount}` : null,
+    onePerPerson ? fetchSeriesFeedPerPerson : fetchSeriesFeed,
+  );
   const seriesCommunity = useFetch(followsSomeone ? null : "recent", fetchSeriesRecent);
   const seriesActivity = followsSomeone ? seriesFeed : seriesCommunity;
   const recommendations = useFetch(`${user.username}:${user.filmsCount}`, fetchRecommendations);
@@ -101,7 +115,7 @@ export default function UserHome({ user }: { user: UserProfile }) {
   const watchlistCount = user.watchlistCount + (user.seriesWatchlistCount ?? 0);
   const officialIds = new Set(officialLists.data?.map((list) => list.id));
 
-  const posters = followsSomeone && user.followingCount > ONE_PER_PERSON_ABOVE
+  const posters = onePerPerson
     ? latestPerPerson(entries ?? [])
     : (entries ?? []);
 

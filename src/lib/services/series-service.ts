@@ -98,9 +98,9 @@ export function getRecentSeriesReviews(limit = 12): Promise<SeriesReview[]> {
   return apiFetch<SeriesReview[]>(`/series/reviews/recent?limit=${limit}`);
 }
 
-/** o que quem eu sigo registrou de séries por último */
-export function getMySeriesFeed(limit: number): Promise<SeriesReview[]> {
-  return apiFetch<SeriesReview[]>(`/users/me/series-feed?limit=${limit}`);
+/** o que quem eu sigo registrou de séries por último; `perPerson` limita os registros de cada um */
+export function getMySeriesFeed(limit: number, perPerson?: number): Promise<SeriesReview[]> {
+  return apiFetch<SeriesReview[]>(`/users/me/series-feed?limit=${limit}${perPerson ? `&perPerson=${perPerson}` : ""}`);
 }
 
 export function getSeriesReview(id: number): Promise<SeriesReview> {

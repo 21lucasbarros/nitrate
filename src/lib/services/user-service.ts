@@ -199,9 +199,9 @@ export function getUserWatchlist(username: string): Promise<WatchlistItem[]> {
   return apiFetch<WatchlistItem[]>(`/users/${encodeURIComponent(username)}/watchlist`);
 }
 
-/** o que as pessoas que eu sigo registraram por último */
-export function getMyFeed(limit: number): Promise<MovieReview[]> {
-  return apiFetch<MovieReview[]>(`/users/me/feed?limit=${limit}`);
+/** o que as pessoas que eu sigo registraram por último; `perPerson` limita os registros de cada uma */
+export function getMyFeed(limit: number, perPerson?: number): Promise<MovieReview[]> {
+  return apiFetch<MovieReview[]>(`/users/me/feed?limit=${limit}${perPerson ? `&perPerson=${perPerson}` : ""}`);
 }
 
 export const MAX_FAVORITES = 5;
