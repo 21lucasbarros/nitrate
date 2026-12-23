@@ -6,17 +6,20 @@ import { useParams, useRouter } from "next/navigation";
 import { CircleNotchIcon } from "@phosphor-icons/react";
 import Header from "@/app/components/header";
 import { ApiError } from "@/lib/api-client";
+import { useAuth } from "@/lib/auth-context";
 import { useFetch } from "@/lib/hooks/use-fetch";
 import { getSeriesByTmdbId } from "@/lib/services/series-service";
 import { seriesHref } from "@/utils/series-link";
 
 /**
- * Ponte para séries que vieram do TMDB: o backend importa a série (na primeira vez) e daqui
- * seguimos para a página normal dela, /series/{slug}.
+ * Ponte para séries que vieram do TMDB e ainda não estão no catálogo: daqui, no navegador, o backend
+ * importa a série e seguimos para a página normal dela, /series/{slug}. Com os mesmos limites de
+ * importação dos filmes (IMPORTACAO_LIMITADA).
  */
 export default function TmdbSeriesRedirect() {
   const params = useParams<{ tmdbId: string }>();
   const router = useRouter();
+  const { status } = useAuth();
   const tmdbId = Number(params.tmdbId);
   const validId = Number.isInteger(tmdbId) && tmdbId > 0 ? tmdbId : null;
 
@@ -29,6 +32,7 @@ export default function TmdbSeriesRedirect() {
 
   const notFound =
     validId === null || (series.error instanceof ApiError && series.error.status === 404);
+  const limited = series.error instanceof ApiError && series.error.code === "IMPORTACAO_LIMITADA";
 
   return (
     <div className="min-h-screen bg-background text-foreground font-sans">
@@ -39,6 +43,23 @@ export default function TmdbSeriesRedirect() {
             <>
               <h1 className="text-3xl font-medium tracking-tight text-foreground">Série não encontrada.</h1>
               <Link href="/series" className="text-brand-blue hover:underline">Voltar para as séries</Link>
+            </>
+          ) : limited && status !== "authenticated" ? (
+            <>
+              <p>Muitas séries novas foram abertas no Nitrate agora. Entre na sua conta para ver esta.</p>
+              <Link
+                href={`/sign-in?redirect=${encodeURIComponent(`/series/tmdb/${validId}`)}`}
+                className="font-medium text-brand-blue hover:underline"
+              >
+                Entrar
+              </Link>
+            </>
+          ) : limited ? (
+            <>
+              <p>Você abriu muitas séries novas em pouco tempo. Tente de novo daqui a pouco.</p>
+              <button onClick={series.reload} className="font-medium text-brand-blue hover:underline">
+                Tentar de novo
+              </button>
             </>
           ) : series.error ? (
             <>

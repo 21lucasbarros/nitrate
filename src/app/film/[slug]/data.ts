@@ -1,5 +1,5 @@
 import { permanentRedirect } from "next/navigation";
-import { fetchForMetadata, fetchPublicOrNotFound } from "@/lib/seo";
+import { fetchForMetadata, fetchPublicOrNotFound, lookupPublicOrNotFound } from "@/lib/seo";
 import type { MovieCredits, MovieStats } from "@/lib/services/movie-service";
 import type { Movie } from "@/types/movie";
 import { filmHref } from "@/utils/movie-link";
@@ -16,8 +16,10 @@ export async function getFilm(slug: string) {
   const tmdbId = FALLBACK_SLUG.exec(slug)?.[1];
   if (!tmdbId) return fetchPublicOrNotFound<Movie>(`/movies/slug/${encodeURIComponent(slug)}`);
 
-  // pelo id do TMDB: se o slug do filme já mudou, 308 para o endereço novo (o Google troca no índice)
-  const movie = await fetchPublicOrNotFound<Movie>(`/movies/tmdb/${tmdbId}`);
+  // pelo id do TMDB: se o slug do filme já mudou, 308 para o endereço novo (o Google troca no índice).
+  // Só consulta: um slug desses só existe depois da importação, então filme fora do catálogo é 404
+  // (inventar "filme-{id}-2000" não importa nada)
+  const movie = await lookupPublicOrNotFound<Movie>(`/movies/lookup/tmdb/${tmdbId}`);
   if (movie?.slug && movie.slug !== slug) permanentRedirect(filmHref(movie));
   return movie;
 }

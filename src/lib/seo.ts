@@ -16,6 +16,34 @@ const serverFetch = cache((path: string) =>
 );
 
 /**
+ * GET no servidor sem cache persistente (no-store), para as consultas por id do TMDB: qualquer um
+ * inventa um id, e guardar a resposta de cada um enchia o cache em disco do Next sem nunca reaproveitar.
+ * A consulta é barata (só o banco). O cache() do React ainda junta as buscas iguais de um render.
+ */
+const serverLookup = cache((path: string) =>
+  apiFetch<unknown>(path, { cache: "no-store", signal: AbortSignal.timeout(SERVER_TIMEOUT) }),
+);
+
+/** Consulta sem cache (serverLookup) que devolve null em qualquer erro, inclusive o 404 de quem não está no catálogo. */
+export async function lookupOrNull<T>(path: string): Promise<T | null> {
+  try {
+    return (await serverLookup(path)) as T;
+  } catch {
+    return null;
+  }
+}
+
+/** Como fetchPublicOrNotFound, mas sem cache (serverLookup): o 404 da API vira a página 404. */
+export async function lookupPublicOrNotFound<T>(path: string): Promise<T | null> {
+  try {
+    return (await serverLookup(path)) as T;
+  } catch (error) {
+    if (error instanceof ApiError && error.status === 404) notFound();
+    return null;
+  }
+}
+
+/**
  * Busca para o metadata das páginas (título, descrição, Open Graph), feita no servidor.
  * Guarda a resposta por uma hora e devolve null em qualquer erro: sem os dados, a página
  * sai com o título genérico em vez de quebrar.
