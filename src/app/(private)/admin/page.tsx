@@ -53,7 +53,7 @@ import { searchUsers } from "@/lib/services/user-service";
 import type { AdminDay, AdminRecentReview, AdminStats, AdminTopTitle } from "@/lib/types/admin";
 import { REPORT_REASONS, type AdminReport, type ReportTarget } from "@/lib/types/report";
 import type { Badge, UserSummary } from "@/lib/types/user";
-import { achievementLabel, type PersonSummary } from "@/types/person";
+import { achievementLevelLabel, flattenAchievements, type PersonSummary } from "@/types/person";
 import { timeAgo } from "@/utils/format";
 import { filmHref } from "@/utils/movie-link";
 import { seriesHref, seriesReviewHref } from "@/utils/series-link";
@@ -1048,7 +1048,7 @@ function Achievements() {
                     {user.name}
                   </span>
                   <span className="block truncate text-xs text-brand-slate">
-                    {achievementLabel(achievement.type)} de{" "}
+                    {achievementLevelLabel(achievement)} de{" "}
                     {achievement.person.username ? `@${achievement.person.username}` : achievement.person.name}
                   </span>
                 </Link>
@@ -1284,7 +1284,7 @@ function SuperfanEditor({ user, onClose, onChange }: { user: UserSummary; onClos
           <p className="mt-3 text-sm text-brand-slate">Ainda não tem nenhuma.</p>
         ) : (
           <ul className="mt-3 flex flex-col divide-y divide-foreground/5">
-            {owned.data.map((achievement) => {
+            {flattenAchievements(owned.data).map((achievement) => {
               const subjectIsUser = Boolean(achievement.person.username);
               return (
                 <li key={achievement.id} className="flex items-center gap-3 py-2.5">
@@ -1308,7 +1308,7 @@ function SuperfanEditor({ user, onClose, onChange }: { user: UserSummary; onClos
                       {subjectIsUser ? `@${achievement.person.username}` : achievement.person.name}
                     </p>
                     <p className="text-xs text-brand-slate">
-                      {achievementLabel(achievement.type)}
+                      {achievementLevelLabel(achievement)}
                       {achievement.films > 0 ? ` · ${achievement.films} filmes` : ""}
                       {achievement.hidden ? " · fora do perfil" : ""}
                     </p>

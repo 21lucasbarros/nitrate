@@ -254,7 +254,7 @@ export function eraRelic(era: { franchiseTmdbId: number | null; actorName: strin
 }
 
 /** a relíquia de uma conquista de franquia (a completa, a secreta ou a de uma era) */
-export function achievementRelic(achievement: Achievement): Relic & { criterion: string } {
+export function achievementRelic(achievement: Omit<Achievement, "id">): Relic & { criterion: string } {
   const { person } = achievement;
   if (achievement.type === "ERA_COMPLETA") {
     const relic = eraRelic({ franchiseTmdbId: achievement.franchiseTmdbId ?? null, actorName: person.name });

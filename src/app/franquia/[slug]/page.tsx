@@ -4,7 +4,7 @@ import { useMemo, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import { ArrowRightIcon, CircleNotchIcon, QuestionIcon, StarIcon, TelevisionSimpleIcon } from "@phosphor-icons/react";
+import { ArrowRightIcon, CheckCircleIcon, CircleIcon, CircleNotchIcon, QuestionIcon, StarIcon, TelevisionSimpleIcon } from "@phosphor-icons/react";
 
 import Header from "@/app/components/header";
 import { MovieGrid, type MovieGridItem } from "@/app/components/movie-grid";
@@ -360,6 +360,16 @@ function ProgressPanel({ franchise, progress, seen, next, today }: {
       </div>
 
       {/* as relíquias ficam só na aba Conquistas do perfil (e chegam como notificação) */}
+      {progress.chapterOf && progress.achievement && (
+        <p className="mt-3 flex items-center gap-1.5 text-xs text-brand-emerald">
+          <CheckCircleIcon size={14} weight="fill" />
+          Capítulo concluído de{" "}
+          <Link href={franchiseHref(progress.chapterOf)} className="font-medium hover:underline underline-offset-4">
+            {progress.chapterOf.name}
+          </Link>
+        </p>
+      )}
+      <Chapters franchise={franchise} progress={progress} />
       {next && (
         <Link
           href={movieHref(next)}
@@ -375,6 +385,48 @@ function ProgressPanel({ franchise, progress, seen, next, today }: {
           <ArrowRightIcon size={15} className="shrink-0 text-brand-slate group-hover:translate-x-0.5 group-hover:text-foreground transition-all" />
         </Link>
       )}
+    </div>
+  );
+}
+
+/** no universo, os capítulos (as partes e as franquias dentro dele): quanto você viu de cada um e os já concluídos */
+function Chapters({ franchise, progress }: { franchise: Franchise; progress: FranchiseProgress }) {
+  const chapters = (progress.parts ?? []).filter((p) => p.chapter && p.total > 0);
+  if (chapters.length === 0) return null;
+  const ownParts = new Map((franchise.parts ?? []).map((p) => [p.slug, p.name]));
+  const done = chapters.filter((c) => c.achievement).length;
+
+  return (
+    <div className="mt-4">
+      <p className="flex items-baseline justify-between text-[11px] uppercase tracking-[0.14em] text-brand-slate">
+        Capítulos <span className="normal-case tracking-normal tabular-nums">{done} de {chapters.length} concluídos</span>
+      </p>
+      <ul className="mt-2 flex flex-col gap-1.5">
+        {chapters.map((chapter) => {
+          const name = chapter.name ?? ownParts.get(chapter.slug) ?? chapter.slug;
+          // as partes não têm página; as outras franquias dentro do universo, sim
+          const label = ownParts.has(chapter.slug) ? (
+            <span className="truncate">{name}</span>
+          ) : (
+            <Link href={franchiseHref(chapter)} className="truncate hover:text-brand-orange transition-colors">
+              {name}
+            </Link>
+          );
+          return (
+            <li key={chapter.slug} className="flex items-center gap-2 text-sm">
+              {chapter.achievement ? (
+                <CheckCircleIcon size={15} weight="fill" aria-label="concluído" className="shrink-0 text-brand-emerald" />
+              ) : (
+                <CircleIcon size={15} aria-hidden className="shrink-0 text-foreground/25" />
+              )}
+              <span className="min-w-0 flex-1 flex">{label}</span>
+              <span className="shrink-0 text-xs text-brand-slate tabular-nums">
+                {chapter.watched} de {chapter.total}
+              </span>
+            </li>
+          );
+        })}
+      </ul>
     </div>
   );
 }

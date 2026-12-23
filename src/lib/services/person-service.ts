@@ -1,5 +1,5 @@
 import { apiFetch } from "../api-client";
-import type { Achievement, PersonDetail, PersonProgress, PersonSummary } from "@/types/person";
+import type { Achievement, PersonDetail, PersonProgress, PersonSummary, ProfileAchievement } from "@/types/person";
 
 export function searchPeople(query: string): Promise<PersonSummary[]> {
   return apiFetch<PersonSummary[]>(`/people/search?q=${encodeURIComponent(query.normalize("NFC"))}`);
@@ -16,8 +16,8 @@ export function getPersonProgress(tmdbId: number): Promise<PersonProgress> {
 }
 
 /** conquistas do perfil; no meu, vêm também as que tirei do perfil */
-export function getUserAchievements(username: string): Promise<Achievement[]> {
-  return apiFetch<Achievement[]>(`/users/${encodeURIComponent(username)}/achievements`);
+export function getUserAchievements(username: string): Promise<ProfileAchievement[]> {
+  return apiFetch<ProfileAchievement[]>(`/users/${encodeURIComponent(username)}/achievements`);
 }
 
 export function setAchievementHidden(id: number, hidden: boolean): Promise<Achievement> {

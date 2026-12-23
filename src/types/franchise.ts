@@ -154,14 +154,19 @@ export interface FranchiseProgress {
   eraAchievements?: Achievement[]; // as eras completas
   watchedTmdbIds: number[];
   watchedSeriesTmdbIds?: number[]; // só marcam o pôster
-  parts?: FranchisePartProgress[]; // o progresso de cada parte, que vale a relíquia dela sem completar a franquia
+  // o progresso de cada parte, que vale a conquista dela sem completar a franquia; no universo, também os
+  // outros capítulos dele (Homem-Aranha (MCU), Hulk)
+  parts?: FranchisePartProgress[];
+  chapterOf?: { slug: string; name: string } | null; // o universo de que esta franquia é capítulo, depois de completá-la
 }
 
 export interface FranchisePartProgress {
-  slug: string; // o de FranchisePart
+  slug: string; // o de FranchisePart (ou o da franquia, nos outros capítulos do universo)
   watched: number;
   total: number;
   achievement: Achievement | null;
+  name?: string; // o backend antigo não manda
+  chapter?: boolean; // capítulo do universo: sem relíquia própria
 }
 
 // Espelha FranchiseSummaryDTO: uma franquia na busca (sem a coleção do TMDB, só o nome)

@@ -26,7 +26,7 @@ import type { AppNotification } from "@/lib/types/user";
 import { filmHref } from "@/utils/movie-link";
 import { seriesHref } from "@/utils/series-link";
 import { seasonLabel } from "@/types/series";
-import { achievementLabel, isRelic, isSuperfan } from "@/types/person";
+import { achievementLabel, achievementLevelLabel, isRelic, isSuperfan } from "@/types/person";
 import { timeAgo } from "@/utils/format";
 import { achievementRelic } from "@/utils/relics";
 import { Avatar } from "./ui/avatar";
@@ -435,7 +435,10 @@ function AchievementItem({ notification: n, onSelect, ...extras }: {
       </div>
       <div className="min-w-0 flex-1">
         <p className="text-sm leading-snug">
-          {relic ? (
+          {/* os avisos antigos de uma relíquia que virou capítulo de um universo */}
+          {relic && a.level === "CHAPTER" ? (
+            <>Você completou o capítulo <span className="font-medium">{subject.name}</span>.</>
+          ) : relic ? (
             <>Você ganhou a {a.type === "RELIQUIA_SECRETA" ? "relíquia secreta" : "relíquia"} <span className="font-medium">{relic.name}</span>.</>
           ) : isSuperfan(a.type) ? (
             <>Você agora é maior fã de <span className="font-medium">{subject.name}</span>.</>
@@ -446,7 +449,7 @@ function AchievementItem({ notification: n, onSelect, ...extras }: {
         <p className="mt-0.5 flex items-center gap-1.5 text-xs text-brand-slate">
           <TrophyIcon size={12} />
           {/* nas relíquias, a franquia (na de era, o ator) */}
-          {relic ? `${achievementLabel(a.type)} · ${subject.name}` : achievementLabel(a.type)}
+          {relic ? `${achievementLevelLabel(a)} · ${subject.name}` : achievementLabel(a.type)}
         </p>
         <p className="mt-1 text-[11px] text-brand-slate/60">{timeAgo(n.createdAt)}</p>
       </div>

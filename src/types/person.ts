@@ -84,6 +84,33 @@ export interface Achievement {
   achievedAt: string;
   rarity?: number | null; // nas relíquias: % das contas do Nitrate que têm a mesma (o backend antigo não manda)
   franchiseTmdbId?: number | null; // nas relíquias: a coleção do TMDB da franquia
+  // capítulo de um universo (Thor no MCU: `chapterOf` é a chave do universo) ou era arquivada (a franquia se
+  // divide em sagas); nulo nas outras. O backend antigo não manda
+  level?: "CHAPTER" | "RETIRED" | null;
+  chapterOf?: number | null;
+  // no perfil, na relíquia de um universo: os capítulos que a conta fechou e quantos o universo tem
+  chapters?: Achievement[] | null;
+  chaptersTotal?: number | null;
+}
+
+/**
+ * O card de um universo ainda não completo, só na aba Conquistas: junta os capítulos que a conta já
+ * fechou. Não é uma conquista (sem id); `person` é o universo, como nas relíquias.
+ */
+export interface UniverseInProgress extends Omit<Achievement, "id"> {
+  id: null;
+  inProgress: true;
+}
+
+export type ProfileAchievement = Achievement | UniverseInProgress;
+
+export function isUniverseInProgress(item: ProfileAchievement): item is UniverseInProgress {
+  return item.id === null;
+}
+
+/** as conquistas de verdade da lista do perfil, com os capítulos que vêm dentro dos cards (o painel de admin revoga uma a uma) */
+export function flattenAchievements(items: ProfileAchievement[]): Achievement[] {
+  return items.flatMap((item) => [...(isUniverseInProgress(item) ? [] : [item]), ...(item.chapters ?? [])]);
 }
 
 /** "Maior fã" de uma pessoa do TMDB ou de uma conta do Nitrate */
@@ -101,6 +128,13 @@ export function achievementLabel(type: AchievementType): string {
   if (type === "RELIQUIA_SECRETA") return "Relíquia secreta";
   if (type === "ERA_COMPLETA") return "Relíquia de era";
   return type === "FRANQUIA_COMPLETA" ? "Relíquia" : "Filmografia completa";
+}
+
+/** o rótulo com o nível: "Capítulo" dentro de um universo, a era arquivada marcada; nas outras, o do tipo */
+export function achievementLevelLabel(achievement: Pick<Achievement, "type" | "level">): string {
+  if (achievement.level === "CHAPTER") return "Capítulo";
+  if (achievement.level === "RETIRED") return `${achievementLabel(achievement.type)} (arquivada)`;
+  return achievementLabel(achievement.type);
 }
 
 // Espelha FavoritePeopleDTO: as duas listas, cada uma em ordem

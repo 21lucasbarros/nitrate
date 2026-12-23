@@ -3,14 +3,15 @@
 import { useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { CircleNotchIcon, CrownIcon, EyeIcon, EyeSlashIcon, HeartIcon, InfoIcon, TrophyIcon } from "@phosphor-icons/react";
+import { CheckCircleIcon, CircleNotchIcon, CrownIcon, EyeIcon, EyeSlashIcon, HeartIcon, InfoIcon, TrophyIcon } from "@phosphor-icons/react";
 
 import { Avatar } from "./ui/avatar";
 import { PersonPhoto } from "./ui/person-photo";
 import { RELIC_TONES } from "./ui/relic-emblem";
 import { useFetch } from "@/lib/hooks/use-fetch";
 import { getUserAchievements, setAchievementHidden, setRelicsHidden } from "@/lib/services/person-service";
-import { isRelic, isSuperfan, type Achievement } from "@/types/person";
+import { isRelic, isSuperfan, isUniverseInProgress, type Achievement, type ProfileAchievement } from "@/types/person";
+import { franchiseHref } from "@/utils/franchise-link";
 import { achievementSubjectHref, personHref } from "@/utils/person-link";
 import { backdropUrl } from "@/utils/poster";
 import { achievementRelic, rarityLabel } from "@/utils/relics";
@@ -20,7 +21,8 @@ import { achievementRelic, rarityLabel } from "@/utils/relics";
  * completa, com o emblema e o nome de fã da saga, e as secretas) e a conquista especial
  * "Maior fã" (de uma pessoa do TMDB ou de outra conta do Nitrate), com um card de fã de verdade.
  * Na própria aba, a dona pode tirar uma conquista do perfil (ela continua aqui, apagada, só para
- * ela) e colocar de volta, ou tirar todas as relíquias de uma vez.
+ * ela) e colocar de volta, ou tirar todas as relíquias de uma vez. Os capítulos de um universo (Thor no
+ * MCU) não têm card: aparecem dentro do card do universo, completo ou ainda em andamento.
  */
 export function ProfileAchievements({
   username,
@@ -36,7 +38,7 @@ export function ProfileAchievements({
   onRelicsHiddenChange?: (hidden: boolean) => void;
 }) {
   const achievements = useFetch(username, getUserAchievements);
-  const [saving, setSaving] = useState<number | null>(null);
+  const [saving, setSaving] = useState<ProfileAchievement | null>(null);
   const relicsHidden = Boolean(relicsHiddenProp);
   const [savingRelics, setSavingRelics] = useState(false);
 
@@ -65,13 +67,16 @@ export function ProfileAchievements({
     );
   }
 
-  const toggle = async (achievement: Achievement) => {
+  // no card de um universo, tirar do perfil tira também os capítulos: senão quem visita veria o card em andamento
+  const toggle = async (item: ProfileAchievement) => {
     const previous = items;
-    const hidden = !achievement.hidden;
-    setSaving(achievement.id);
-    achievements.setData(items.map((a) => (a.id === achievement.id ? { ...a, hidden } : a)));
+    const hidden = !item.hidden;
+    const chapters = item.chapters?.map((c) => ({ ...c, hidden }));
+    const targets = [...(isUniverseInProgress(item) ? [] : [item.id]), ...(item.chapters ?? []).map((c) => c.id)];
+    setSaving(item);
+    achievements.setData(items.map((a) => (a === item ? { ...a, hidden, ...(chapters && { chapters }) } : a)));
     try {
-      await setAchievementHidden(achievement.id, hidden);
+      await Promise.all(targets.map((id) => setAchievementHidden(id, hidden)));
     } catch {
       achievements.setData(previous);
     } finally {
@@ -99,21 +104,21 @@ export function ProfileAchievements({
       )}
       <ul className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
         {items.map((achievement) =>
-          isSuperfan(achievement.type) ? (
+          isUniverseInProgress(achievement) || isRelic(achievement.type) ? (
+            <RelicCard
+              key={achievement.id ?? `universo-${achievement.person.tmdbId}`}
+              achievement={achievement}
+              offProfile={achievement.hidden || relicsHidden}
+              isMe={isMe}
+              saving={saving === achievement}
+              onToggle={() => toggle(achievement)}
+            />
+          ) : isSuperfan(achievement.type) ? (
             <SuperfanCard
               key={achievement.id}
               achievement={achievement}
               isMe={isMe}
-              saving={saving === achievement.id}
-              onToggle={() => toggle(achievement)}
-            />
-          ) : isRelic(achievement.type) ? (
-            <RelicCard
-              key={achievement.id}
-              achievement={achievement}
-              offProfile={achievement.hidden || relicsHidden}
-              isMe={isMe}
-              saving={saving === achievement.id}
+              saving={saving === achievement}
               onToggle={() => toggle(achievement)}
             />
           ) : (
@@ -155,7 +160,7 @@ export function ProfileAchievements({
                 <button
                   type="button"
                   onClick={() => toggle(achievement)}
-                  disabled={saving === achievement.id}
+                  disabled={saving === achievement}
                   aria-label={achievement.hidden ? "Mostrar no perfil" : "Tirar do perfil"}
                   title={achievement.hidden ? "Oculta para quem visita. Clique para mostrar no perfil" : "Tirar do perfil"}
                   className="self-start shrink-0 -mr-1 -mt-1 p-1.5 rounded-md text-brand-slate hover:text-foreground hover:bg-foreground/10 transition-colors disabled:opacity-50"
@@ -171,7 +176,10 @@ export function ProfileAchievements({
   );
 }
 
-/** relíquia: a cena da saga como capa, o nome de fã, a referência e a raridade */
+/**
+ * relíquia: a cena da saga como capa, o nome de fã, a referência e a raridade. Na de um universo, os
+ * capítulos fechados embaixo; com o universo ainda incompleto, o card fica apagado e sem raridade
+ */
 export function RelicCard({
   achievement,
   offProfile,
@@ -179,7 +187,7 @@ export function RelicCard({
   saving,
   onToggle,
 }: {
-  achievement: Achievement;
+  achievement: ProfileAchievement;
   offProfile: boolean; // tirada do perfil, sozinha ou com todas as relíquias
   isMe: boolean;
   saving: boolean;
@@ -194,9 +202,19 @@ export function RelicCard({
   const [tier, share] = rarity?.split(" · ") ?? [];
   const scene = relic.image ? backdropUrl(relic.image.path, "w780") : null;
   const Icon = relic.icon;
+  const inProgress = isUniverseInProgress(achievement);
+  const chapters = achievement.chapters ?? [];
+  const chaptersCount = achievement.chaptersTotal
+    ? `${chapters.length} de ${achievement.chaptersTotal}`
+    : `${chapters.length} ${chapters.length === 1 ? "capítulo" : "capítulos"}`;
+  const criterion = inProgress
+    ? `Fechou ${chaptersCount}${achievement.chaptersTotal ? " capítulos" : ""}; a relíquia vem com todos os filmes de ${franchise.name}`
+    : relic.criterion;
 
   return (
-    <li className={`group relative overflow-hidden rounded-xl bg-surface ring-1 ${offProfile ? "ring-foreground/5" : tone.ring}`}>
+    <li
+      className={`group relative overflow-hidden rounded-xl bg-surface ring-1 ${offProfile || inProgress ? "ring-foreground/5" : tone.ring}`}
+    >
       <div className={`transition-opacity ${offProfile ? "opacity-50" : ""}`}>
         {/* a cena da relíquia como capa; a geral, sem cena, fica com a cor e o ícone */}
         <Link href={href} title={relic.image?.alt ?? franchise.name} className="relative block aspect-[16/7] overflow-hidden">
@@ -206,7 +224,7 @@ export function RelicCard({
               alt={relic.image!.alt}
               fill
               sizes="(min-width: 1024px) 33vw, (min-width: 640px) 50vw, 100vw"
-              className={`object-cover transition-transform duration-700 group-hover:scale-105 ${offProfile ? "grayscale" : ""}`}
+              className={`object-cover transition-transform duration-700 group-hover:scale-105 ${offProfile || inProgress ? "grayscale" : ""}`}
               style={{ objectPosition: `${relic.image!.x ?? 50}% ${relic.image!.y ?? 50}%` }}
             />
           ) : (
@@ -222,19 +240,50 @@ export function RelicCard({
           )}
         </Link>
         <div className="px-4 pb-4">
-          <p className={`text-[10px] font-bold tracking-[0.2em] uppercase ${offProfile ? "text-brand-slate/60" : tone.text}`}>
+          <p
+            className={`text-[10px] font-bold tracking-[0.2em] uppercase ${offProfile || inProgress ? "text-brand-slate/60" : tone.text}`}
+          >
             {/* na de era, o nome é o do ator */}
-            {offProfile ? "Fora do perfil" : secret ? "Relíquia secreta" : achievement.type === "ERA_COMPLETA" ? "Relíquia de era" : "Relíquia"} ·{" "}
-            {franchise.name}
+            {offProfile
+              ? "Fora do perfil"
+              : inProgress
+                ? "Em andamento"
+                : secret
+                  ? "Relíquia secreta"
+                  : achievement.type === "ERA_COMPLETA"
+                    ? "Relíquia de era"
+                    : "Relíquia"}{" "}
+            · {franchise.name}
           </p>
           <Link href={href} className="mt-1 block font-serif text-xl font-semibold leading-tight text-balance hover:underline underline-offset-4">
             {relic.name}
           </Link>
           <p className="mt-1.5 text-[13px] leading-snug text-foreground/60 line-clamp-2">{relic.description}</p>
+          {chapters.length > 0 && (
+            <div className="mt-4">
+              <p className="flex items-baseline justify-between gap-3 text-[10px] font-bold uppercase tracking-[0.15em] text-brand-slate">
+                Capítulos <span className="font-medium normal-case tracking-normal">{chaptersCount}</span>
+              </p>
+              <ul className="mt-1.5 flex flex-col gap-1">
+                {chapters.map((chapter) => (
+                  <li key={chapter.id} className="flex items-center gap-2 text-[13px]">
+                    <CheckCircleIcon size={14} weight="fill" aria-label="concluído" className={`shrink-0 ${tone.text}`} />
+                    <Link
+                      href={chapter.person.slug ? franchiseHref({ slug: chapter.person.slug }) : href}
+                      className="min-w-0 flex-1 truncate hover:underline underline-offset-4"
+                    >
+                      {chapter.person.name}
+                    </Link>
+                    <span className="shrink-0 text-[11px] text-brand-slate">{achievedOn(chapter.achievedAt)}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
           <div className="mt-4 flex items-center justify-between gap-3 border-t border-foreground/[0.06] pt-3 text-[11px] text-brand-slate">
             <span className="flex items-center gap-1">
-              {achievedOn(achievement.achievedAt)}
-              <RelicCriterion criterion={relic.criterion} />
+              {inProgress ? "Universo incompleto" : achievedOn(achievement.achievedAt)}
+              <RelicCriterion criterion={criterion} label={inProgress ? "Progresso" : undefined} />
             </span>
             {share && <span>{share}</span>}
           </div>
@@ -257,7 +306,7 @@ export function RelicCard({
 }
 
 /** o "i" ao lado da data: por que a relíquia foi ganha (no hover, no foco ou no toque) */
-function RelicCriterion({ criterion }: { criterion: string }) {
+function RelicCriterion({ criterion, label = "Por que ganhou" }: { criterion: string; label?: string }) {
   const [open, setOpen] = useState(false);
 
   return (
@@ -266,7 +315,7 @@ function RelicCriterion({ criterion }: { criterion: string }) {
         type="button"
         onClick={() => setOpen((o) => !o)}
         onBlur={() => setOpen(false)}
-        aria-label={`Por que ganhou: ${criterion}`}
+        aria-label={`${label}: ${criterion}`}
         aria-expanded={open}
         className="-m-1 p-1 rounded text-brand-slate/70 hover:text-foreground focus-visible:text-foreground transition-colors"
       >
@@ -276,7 +325,7 @@ function RelicCriterion({ criterion }: { criterion: string }) {
         role="tooltip"
         className={`pointer-events-none absolute bottom-full left-1/2 z-10 mb-2 w-56 -translate-x-1/2 rounded-md bg-background px-3 py-2 text-xs leading-snug text-foreground shadow-lg ring-1 ring-foreground/10 transition-opacity group-hover/info:opacity-100 group-focus-within/info:opacity-100 ${open ? "opacity-100" : "opacity-0"}`}
       >
-        <span className="block text-[10px] font-bold uppercase tracking-[0.15em] text-brand-slate">Por que ganhou</span>
+        <span className="block text-[10px] font-bold uppercase tracking-[0.15em] text-brand-slate">{label}</span>
         <span className="mt-0.5 block">{criterion}.</span>
       </span>
     </span>
