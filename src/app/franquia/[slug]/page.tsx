@@ -362,11 +362,14 @@ function ProgressPanel({ franchise, progress, seen, next, today }: {
       {/* as relíquias ficam só na aba Conquistas do perfil (e chegam como notificação) */}
       {progress.chapterOf && progress.achievement && (
         <p className="mt-3 flex items-center gap-1.5 text-xs text-brand-emerald">
-          <CheckCircleIcon size={14} weight="fill" />
-          Capítulo concluído de{" "}
-          <Link href={franchiseHref(progress.chapterOf)} className="font-medium hover:underline underline-offset-4">
-            {progress.chapterOf.name}
-          </Link>
+          <CheckCircleIcon size={14} weight="fill" className="shrink-0" />
+          {/* texto e link num item só, para quebrarem juntos como uma frase */}
+          <span>
+            Capítulo concluído de{" "}
+            <Link href={franchiseHref(progress.chapterOf)} className="font-medium hover:underline underline-offset-4">
+              {progress.chapterOf.name}
+            </Link>
+          </span>
         </p>
       )}
       <Chapters franchise={franchise} progress={progress} />
