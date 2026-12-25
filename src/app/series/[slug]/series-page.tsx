@@ -65,7 +65,7 @@ import {
   type EpisodeRef,
 } from "@/types/series";
 import { runtimeLabel, shortDate, todayIso } from "@/utils/format";
-import { backdropUrl, stillUrl } from "@/utils/poster";
+import { sceneImage, stillUrl } from "@/utils/poster";
 import { toRating } from "@/utils/rating";
 import { seriesReviewHref } from "@/utils/series-link";
 import { personHref } from "@/utils/person-link";
@@ -129,7 +129,7 @@ function SeriesView({ series }: { series: Series }) {
   const myReviews = myState.data?.reviews ?? [];
   const inWatchlist = myState.data?.inWatchlist ?? false;
   const seasons = (details.data?.seasons ?? []).filter((s) => (s.episodeCount ?? 0) > 0);
-  const backdrop = backdropUrl(details.data?.backdropPath, "original");
+  const { src: backdrop, quality: backdropQuality } = sceneImage(details.data?.backdropPath, "page");
   const signInHref = `/sign-in?redirect=${encodeURIComponent(`/series/${series.slug}`)}`;
 
   const toggleWatchlist = async () => {
@@ -170,7 +170,7 @@ function SeriesView({ series }: { series: Series }) {
     <>
       <div className={`relative ${backdrop ? "h-[46vh] md:h-[420px] lg:h-[520px] -mb-[160px] md:-mb-[260px] lg:-mb-[320px]" : "h-24 md:h-32"}`}>
         {backdrop && (
-          <Image src={backdrop} alt="" fill priority sizes="100vw" quality={85} className="object-cover object-[center_25%]" />
+          <Image src={backdrop} alt="" fill priority sizes="100vw" quality={backdropQuality} className="object-cover object-[center_25%]" />
         )}
         <div className="absolute inset-0 bg-linear-to-t from-background via-background/30 to-transparent" />
         <div className="absolute inset-0 bg-linear-to-r from-background via-transparent to-background opacity-80" />

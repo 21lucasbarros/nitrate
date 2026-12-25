@@ -57,7 +57,7 @@ import { addToWatchlist, removeFromWatchlist } from "@/lib/services/watchlist-se
 import type { MovieReview, ReviewRequest } from "@/lib/types/review";
 import { canRate, isReleased, rateLockLabel, type Movie } from "@/types/movie";
 import { runtimeLabel, shortDate, todayIso } from "@/utils/format";
-import { backdropUrl } from "@/utils/poster";
+import { sceneImage } from "@/utils/poster";
 import { toRating } from "@/utils/rating";
 import type { MovieStats, RottenTomatoes } from "@/lib/services/movie-service";
 import { franchiseHref } from "@/utils/franchise-link";
@@ -158,7 +158,8 @@ function FilmView({ film }: { film: Movie }) {
   // com mais amigos do que cabem, abre na aba dos amigos; se não, na de todas
   const reviewsHref = `/film/${film.slug}/reviews${friendReviews.length > REVIEWS_PREVIEW ? "" : "?tab=todas"}`;
   const directors = credits.data?.directors ?? [];
-  const backdrop = backdropUrl(credits.data?.backdropPath, "original");
+  // a mesma cena no desktop e no celular, para o navegador baixar uma só
+  const { src: backdrop, quality: backdropQuality } = sceneImage(credits.data?.backdropPath, "page");
   const runtime = credits.data?.runtime ? runtimeLabel(credits.data.runtime) : null;
 
   const poster = (
@@ -201,6 +202,7 @@ function FilmView({ film }: { film: Movie }) {
       <MobileFilmHeader
         film={film}
         backdrop={backdrop}
+        backdropQuality={backdropQuality}
         directors={directors}
         tagline={credits.data?.tagline ?? null}
         runtime={runtime}
@@ -243,7 +245,7 @@ function FilmView({ film }: { film: Movie }) {
             fill
             priority
             sizes="100vw"
-            quality={85}
+            quality={backdropQuality}
             className="object-cover object-[center_25%]"
           />
         )}
@@ -700,9 +702,10 @@ function filmFacts(film: Movie, directors: CreditPerson[], runtime: string | nul
 }
 
 /** Topo da página do filme no celular: cena, título e pôster lado a lado, sinopse, notas e a barra de ações. */
-function MobileFilmHeader({ film, backdrop, directors, tagline, runtime, poster, stats, rottenTomatoes, myRating, onOpenSheet, children }: {
+function MobileFilmHeader({ film, backdrop, backdropQuality, directors, tagline, runtime, poster, stats, rottenTomatoes, myRating, onOpenSheet, children }: {
   film: Movie;
   backdrop: string | null;
+  backdropQuality: number;
   directors: CreditPerson[];
   tagline: string | null;
   runtime: string | null;
@@ -719,7 +722,7 @@ function MobileFilmHeader({ film, backdrop, directors, tagline, runtime, poster,
     <div className="md:hidden">
       {/* a cena ocupa o topo, por baixo do cabeçalho translúcido */}
       <div className={`relative ${backdrop ? "h-[56vh] min-h-[320px] max-h-[520px]" : "h-48"}`}>
-        {backdrop && <Image src={backdrop} alt="" fill priority sizes="100vw" quality={85} className="object-cover object-[center_30%]" />}
+        {backdrop && <Image src={backdrop} alt="" fill priority sizes="100vw" quality={backdropQuality} className="object-cover object-[center_30%]" />}
         <div className="absolute inset-0 bg-linear-to-t from-background via-background/20 to-background/40" />
         {onOpenSheet && (
           <button

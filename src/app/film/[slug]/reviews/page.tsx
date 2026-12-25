@@ -20,7 +20,7 @@ import { getMovieReviews } from "@/lib/services/review-service";
 import { getFollowing } from "@/lib/services/user-service";
 import type { MovieReview } from "@/lib/types/review";
 import type { Movie } from "@/types/movie";
-import { backdropUrl } from "@/utils/poster";
+import { sceneImage } from "@/utils/poster";
 import { toRating } from "@/utils/rating";
 
 const TABS = [
@@ -85,13 +85,13 @@ function ReviewsView({ film }: { film: Movie }) {
     todas: reviews.data?.length,
   };
 
-  const backdrop = backdropUrl(credits.data?.backdropPath, "original");
+  const { src: backdrop, quality: backdropQuality } = sceneImage(credits.data?.backdropPath, "page");
   const filmUrl = `/film/${film.slug}`;
 
   return (
     <>
       <div className="relative h-[340px] sm:h-[420px]">
-        {backdrop && <Image src={backdrop} alt="" fill priority sizes="100vw" quality={85} className="object-cover object-[center_30%]" />}
+        {backdrop && <Image src={backdrop} alt="" fill priority sizes="100vw" quality={backdropQuality} className="object-cover object-[center_30%]" />}
         <div className="absolute inset-0 bg-linear-to-t from-background via-background/60 to-background/20" />
         <div className="absolute inset-0 bg-linear-to-r from-background/70 via-transparent to-background/70" />
 

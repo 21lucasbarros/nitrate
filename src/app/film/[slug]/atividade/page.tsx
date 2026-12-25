@@ -30,7 +30,7 @@ import { getMyMovieActivity } from "@/lib/services/user-service";
 import type { MovieReview } from "@/lib/types/review";
 import type { Movie } from "@/types/movie";
 import { shortDate } from "@/utils/format";
-import { backdropUrl } from "@/utils/poster";
+import { sceneImage } from "@/utils/poster";
 import { toRating } from "@/utils/rating";
 
 const TABS = [
@@ -100,7 +100,7 @@ function ActivityView({ film }: { film: Movie }) {
     ? { atividade: items.length, diario: sessions.length, reviews: withText.length }
     : { atividade: undefined, diario: undefined, reviews: undefined };
 
-  const backdrop = backdropUrl(credits.data?.backdropPath, "original");
+  const { src: backdrop, quality: backdropQuality } = sceneImage(credits.data?.backdropPath, "page");
   const filmUrl = `/film/${film.slug}`;
 
   return (
@@ -108,7 +108,7 @@ function ActivityView({ film }: { film: Movie }) {
       {/* a cena do filme no canto, desbotando para a página, como no topo da página do filme */}
       {backdrop && (
         <div className="hidden md:block absolute -z-10 top-0 right-0 w-[62%] h-[380px] pointer-events-none">
-          <Image src={backdrop} alt="" fill priority sizes="62vw" quality={85} className="object-cover object-[center_30%] opacity-70" />
+          <Image src={backdrop} alt="" fill priority sizes="62vw" quality={backdropQuality} className="object-cover object-[center_30%] opacity-70" />
           <div className="absolute inset-0 bg-linear-to-r from-background via-background/40 to-transparent" />
           <div className="absolute inset-0 bg-linear-to-t from-background via-background/30 to-background/60" />
         </div>

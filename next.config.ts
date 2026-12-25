@@ -57,18 +57,35 @@ const nextConfig: NextConfig = {
   // sem o X-Powered-By: Next.js (não conta a quem procura falhas qual framework roda aqui)
   poweredByHeader: false,
   images: {
-    // 75 nas miniaturas; 85 nas cenas de fundo, que ocupam a tela inteira
+    // 75 nas miniaturas e nas cenas esmaecidas; 85 nas cenas de fundo visíveis (ver sceneImage)
     qualities: [75, 85],
+    // o padrão do Next sem o 3840: ele só servia às cenas de fundo em original (que no TMDB pode ter
+    // 3840px, mas também 1920 ou 1280) e era a variante mais cara de gerar, com ganho pouco visível
+    // sob os gradientes. Num benchmark no Mac com origens de 3840px, a 3840 custou ~2,7x a CPU da
+    // 2048; não é medição da VPS. As demais imagens (w1280 ou menores) não têm pixels além de 2048,
+    // e o otimizador nunca amplia
+    deviceSizes: [640, 750, 828, 1080, 1200, 1920, 2048],
+    // ≈1 GB: sem isso o teto é metade do disco livre, dividido com o backend e o Coolify; ao passar
+    // dele, saem as imagens usadas há mais tempo. O teto conta só os bytes das imagens: com a
+    // sobra de arquivos e diretórios, a pasta ocupa um pouco mais no disco (estimativa: 1,15–1,2 GB)
+    maximumDiskCacheSize: 1_000_000_000,
+    // search "" recusa query string e port "" recusa porta fora da padrão: cada variação seria outra
+    // chave de cache e outro download do TMDB, e nenhuma URL do projeto usa. Um #fragmento ainda
+    // passa (o Next não deixa filtrar)
     remotePatterns: [
       {
         protocol: "https",
         hostname: "media.themoviedb.org",
-        pathname: "/**",
+        port: "",
+        pathname: "/t/p/**",
+        search: "",
       },
       {
         protocol: "https",
         hostname: "image.tmdb.org",
+        port: "",
         pathname: "/t/p/**",
+        search: "",
       },
     ],
   },

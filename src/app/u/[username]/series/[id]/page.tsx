@@ -52,7 +52,7 @@ import {
 import { seasonLabel, seriesYears, type SeriesReview } from "@/types/series";
 import { joinNames, shortDate, timeAgo } from "@/utils/format";
 import { personHref } from "@/utils/person-link";
-import { backdropUrl } from "@/utils/poster";
+import { sceneImage } from "@/utils/poster";
 import { toRating } from "@/utils/rating";
 import { seriesHref, seriesReviewHref } from "@/utils/series-link";
 
@@ -133,7 +133,7 @@ function ReviewView({ review, onSaved, onDeleted }: {
   const sharedFrom = sharedTextAuthor(review);
   // os convites pendentes só aparecem para quem convidou
   const pendingWith = isOwn ? (review.together?.partners ?? []).filter((p) => p.status === "PENDING").map((p) => p.user) : [];
-  const backdrop = backdropUrl(details.data?.backdropPath, "original");
+  const { src: backdrop, quality: backdropQuality } = sceneImage(details.data?.backdropPath, "faded");
   // registro de uma temporada: o pôster é o dela, quando o TMDB tem
   const season = review.seasonNumber !== null ? details.data?.seasons.find((s) => s.seasonNumber === review.seasonNumber) : undefined;
   const firstName = user.name.split(" ")[0];
@@ -147,7 +147,7 @@ function ReviewView({ review, onSaved, onDeleted }: {
       {/* a cena da série no topo, desbotando para o fundo (o mesmo clima da página da série) */}
       <div className="relative h-[260px] sm:h-[360px] lg:h-[440px] -mb-[160px] sm:-mb-[240px] lg:-mb-[300px]">
         {backdrop && (
-          <Image src={backdrop} alt="" fill priority sizes="100vw" quality={85} className="object-cover object-[center_25%] opacity-35" />
+          <Image src={backdrop} alt="" fill priority sizes="100vw" quality={backdropQuality} className="object-cover object-[center_25%] opacity-35" />
         )}
         <div className="absolute inset-0 bg-linear-to-t from-background via-background/60 to-background/10" />
         <div className="absolute inset-0 bg-linear-to-r from-background via-transparent to-background opacity-80" />

@@ -80,7 +80,7 @@ import { getMovieCredits } from "@/lib/services/movie-service";
 import { compactDate, retrospectiveYear, timeAgo, todayIso } from "@/utils/format";
 import { isMovieUpcoming, isSeriesUpcoming, partitionByRelease, upcomingReleaseLabel } from "@/utils/release";
 import { filmHref } from "@/utils/movie-link";
-import { backdropUrl } from "@/utils/poster";
+import { sceneImage, type SceneImage } from "@/utils/poster";
 import { sameUsername } from "@/utils/username";
 
 const TABS = [
@@ -446,9 +446,9 @@ function Profile() {
   // de qual filme é a cena: a escolhida (qualquer filme do TMDB) ou a do primeiro favorito
   const favorite = user.favorites[0];
   const cover = user.cover
-    ? { src: backdropUrl(user.cover.path, "original"), title: user.cover.title, year: user.cover.year, href: `/movies/tmdb/${user.cover.tmdbId}` }
+    ? { scene: sceneImage(user.cover.path, "page"), title: user.cover.title, year: user.cover.year, href: `/movies/tmdb/${user.cover.tmdbId}` }
     : favorite && coverCredits.data?.backdropPath
-      ? { src: backdropUrl(coverCredits.data.backdropPath, "original"), title: favorite.title, year: favorite.releaseYear, href: filmHref(favorite) }
+      ? { scene: sceneImage(coverCredits.data.backdropPath, "page"), title: favorite.title, year: favorite.releaseYear, href: filmHref(favorite) }
       : null;
   const hasCover = !!user.cover || !!favorite;
 
@@ -458,7 +458,7 @@ function Profile() {
 
   return (
     <>
-      <ProfileCover src={cover?.src ?? null} position={coverPosition(user.cover)} />
+      <ProfileCover scene={cover?.scene ?? null} position={coverPosition(user.cover)} />
 
       {/* de qual filme é a cena e, no próprio perfil, o botão de trocar: no canto de cima do fundo */}
       {(cover || isMe) && (
@@ -1144,10 +1144,10 @@ const GRAIN =
   "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E\")";
 
 /** fundo do topo do perfil: a cena do filme favorito desbotando para o fundo, com granulado e luz de projetor */
-function ProfileCover({ src, position }: { src: string | null; position: string }) {
+function ProfileCover({ scene, position }: { scene: SceneImage | null; position: string }) {
   return (
     <div aria-hidden="true" className="pointer-events-none absolute -z-10 inset-x-0 top-0 h-[340px] sm:h-[440px] overflow-hidden">
-      {src && <Image src={src} alt="" fill priority sizes="100vw" quality={85} className="object-cover opacity-65" style={{ objectPosition: position }} />}
+      {scene?.src && <Image src={scene.src} alt="" fill priority sizes="100vw" quality={scene.quality} className="object-cover opacity-65" style={{ objectPosition: position }} />}
       {/* sem filme favorito: só a luz do projetor */}
       <div className="absolute inset-0 bg-[radial-gradient(ellipse_70%_60%_at_50%_0%,rgb(255_122_51/0.10),transparent)]" />
       <div className="absolute inset-0 bg-linear-to-t from-background via-background/45 to-background/10" />

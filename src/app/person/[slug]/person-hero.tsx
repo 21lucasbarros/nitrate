@@ -7,7 +7,7 @@ import { PersonPhoto } from "@/app/components/ui/person-photo";
 import type { PersonDetail } from "@/types/person";
 import { shortDate } from "@/utils/format";
 import { movieHref } from "@/utils/movie-link";
-import { backdropUrl, profileUrl } from "@/utils/poster";
+import { profileUrl, sceneImage } from "@/utils/poster";
 import type { PersonScene } from "./known-for";
 
 export interface HeroStat {
@@ -53,14 +53,15 @@ function lifeSpan(person: PersonDetail): { text: string; title: string } | null 
 
 /** a cena, parada e enquadrada como o fundo da página do filme */
 function Scene({ scene, sizes }: { scene: PersonScene; sizes: string }) {
+  const image = sceneImage(scene.path, "page");
   return (
     <Image
-      src={backdropUrl(scene.path, "original")!}
+      src={image.src!}
       alt=""
       fill
       priority
       sizes={sizes}
-      quality={85}
+      quality={image.quality}
       className="object-cover object-[center_25%]"
     />
   );

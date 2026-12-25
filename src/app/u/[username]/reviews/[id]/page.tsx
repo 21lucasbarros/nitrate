@@ -49,7 +49,7 @@ import type { MovieReview } from "@/lib/types/review";
 import { joinNames, shortDate, timeAgo } from "@/utils/format";
 import { filmHref } from "@/utils/movie-link";
 import { personHref } from "@/utils/person-link";
-import { backdropUrl } from "@/utils/poster";
+import { sceneImage } from "@/utils/poster";
 import { starsText, toRating } from "@/utils/rating";
 
 // "Mais de Fulano": os últimos registros da pessoa, sem o desta página
@@ -123,7 +123,7 @@ function ReviewView({ review, onChange, onDeleted }: {
   const sharedFrom = sharedTextAuthor(review);
   // os convites pendentes só aparecem para quem convidou
   const pendingWith = isOwn ? (review.together?.partners ?? []).filter((p) => p.status === "PENDING").map((p) => p.user) : [];
-  const backdrop = backdropUrl(credits.data?.backdropPath, "original");
+  const { src: backdrop, quality: backdropQuality } = sceneImage(credits.data?.backdropPath, "faded");
   const directors = credits.data?.directors ?? [];
   const firstName = user.name.split(" ")[0];
   const others = (moreFrom.data?.items ?? []).filter((r) => r.id !== review.id).slice(0, MORE_FROM);
@@ -133,7 +133,7 @@ function ReviewView({ review, onChange, onDeleted }: {
       {/* a cena do filme no topo, desbotando para o fundo (o mesmo clima da página do filme) */}
       <div className="relative h-[260px] sm:h-[360px] lg:h-[440px] -mb-[160px] sm:-mb-[240px] lg:-mb-[300px]">
         {backdrop && (
-          <Image src={backdrop} alt="" fill priority sizes="100vw" quality={85} className="object-cover object-[center_25%] opacity-35" />
+          <Image src={backdrop} alt="" fill priority sizes="100vw" quality={backdropQuality} className="object-cover object-[center_25%] opacity-35" />
         )}
         <div className="absolute inset-0 bg-linear-to-t from-background via-background/60 to-background/10" />
         <div className="absolute inset-0 bg-linear-to-r from-background via-transparent to-background opacity-80" />
