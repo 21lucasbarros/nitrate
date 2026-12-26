@@ -18,6 +18,7 @@ import { episodeCode, seasonLabel, type SeasonSummary, type Series, type SeriesR
 import { joinNames, runtimeLabel, shortDate, todayIso } from "@/utils/format";
 import { CompanionPicker } from "./companion-picker";
 import { companionStatus } from "./review-form";
+import { DatePicker } from "./ui/date-picker";
 import { DeleteConfirmBar } from "./ui/delete-confirm-bar";
 import { ChangeablePoster, ChangeablePosterSmall, PosterPicker } from "./poster-picker";
 import { RichTextEditor } from "./ui/rich-text-editor";
@@ -345,16 +346,10 @@ export function SeriesReviewForm({
 
           {/* data e reassistido na mesma linha */}
           <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
-            <label className="flex items-center gap-2.5 text-sm text-brand-slate/80">
+            <div className="flex items-center gap-2.5 text-sm text-brand-slate/80">
               {isEpisode ? "Assistido em" : "Terminei em"}
-              <input
-                type="date"
-                value={watchedOn}
-                max={today}
-                onChange={(e) => setWatchedOn(e.target.value)}
-                className="px-3 py-1.5 bg-transparent border border-brand-slate/20 rounded-lg text-sm text-foreground focus:outline-none focus:border-brand-blue focus:ring-1 focus:ring-brand-blue"
-              />
-            </label>
+              <DatePicker label={isEpisode ? "Assistido em" : "Terminei em"} value={watchedOn} max={today} onChange={setWatchedOn} />
+            </div>
             <label
               className={`flex items-center gap-2.5 w-fit text-sm select-none ${rewatchLocked ? "text-brand-slate/50" : "cursor-pointer text-brand-slate/80"}`}
               title={rewatchLocked ? `Você já registrou ${isEpisode ? "este episódio" : seasonNumber !== null ? "esta temporada" : "esta série"}` : undefined}

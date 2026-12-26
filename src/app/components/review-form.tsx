@@ -13,6 +13,7 @@ import { showQuote } from "@/lib/hooks/use-easter-eggs";
 import { clearReviewDraft, loadReviewDraft, reviewDraftKey, saveReviewDraft, type ReviewDraft } from "@/lib/review-draft";
 import { joinNames, runtimeLabel, todayIso } from "@/utils/format";
 import { CompanionPicker } from "./companion-picker";
+import { DatePicker } from "./ui/date-picker";
 import { DeleteConfirmBar } from "./ui/delete-confirm-bar";
 import { ChangeablePoster, ChangeablePosterSmall, PosterPicker } from "./poster-picker";
 import { RichTextEditor } from "./ui/rich-text-editor";
@@ -241,16 +242,10 @@ export function ReviewForm({ movie, existing, previouslyWatched = false, previou
 
           {/* data e reassistido na mesma linha */}
           <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
-            <label className="flex items-center gap-2.5 text-sm text-brand-slate/80">
+            <div className="flex items-center gap-2.5 text-sm text-brand-slate/80">
               Assistido em
-              <input
-                type="date"
-                value={watchedOn}
-                max={todayIso()}
-                onChange={(e) => setWatchedOn(e.target.value)}
-                className="px-3 py-1.5 bg-transparent border border-brand-slate/20 rounded-lg text-sm text-foreground focus:outline-none focus:border-brand-blue focus:ring-1 focus:ring-brand-blue"
-              />
-            </label>
+              <DatePicker label="Assistido em" value={watchedOn} max={todayIso()} onChange={setWatchedOn} />
+            </div>
             <label
               className={`flex items-center gap-2.5 w-fit text-sm select-none ${rewatchLocked ? "text-brand-slate/50" : "cursor-pointer text-brand-slate/80"}`}
               title={rewatchLocked ? "Você já registrou este filme" : undefined}
