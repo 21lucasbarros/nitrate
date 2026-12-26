@@ -236,22 +236,22 @@ function FilmView({ film }: { film: Movie }) {
         )}
       </MobileFilmHeader>
 
-      {/* imagem de fundo: uma cena do filme, desbotando para o fundo da página */}
-      <div className="hidden md:block relative h-[460px] lg:h-[580px] -mb-[260px] lg:-mb-[340px]">
+      {/* imagem de fundo: uma cena do filme na largura do conteúdo, viva em cima e desbotando onde entra o texto */}
+      <div className="hidden md:block relative max-w-[1400px] mx-auto h-[560px] lg:h-[700px] -mb-[220px] lg:-mb-[280px] [mask-image:linear-gradient(to_right,transparent,black_12%,black_88%,transparent)]">
         {backdrop && (
           <Image
             src={backdrop}
             alt=""
             fill
             priority
-            sizes="100vw"
+            sizes="(min-width: 1400px) 1400px, 100vw"
             quality={backdropQuality}
             className="object-cover object-[center_25%]"
           />
         )}
-        {/* desbota para o fundo embaixo e nas laterais, como uma tela de cinema; escurece mais onde entra o texto */}
-        <div className="absolute inset-0 bg-linear-to-t from-background from-15% via-background/75 via-55% to-background/10" />
-        <div className="absolute inset-0 bg-linear-to-r from-background via-transparent to-background opacity-80" />
+        {/* só o terço de baixo vai para o fundo; a vinheta fecha a tela de cinema */}
+        <div className="absolute inset-0 bg-linear-to-t from-background from-10% via-background/50 via-35% to-transparent to-65%" />
+        <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_center,transparent_55%,var(--color-background)_100%)] opacity-60" />
       </div>
 
       <div className={`relative max-w-[1180px] mx-auto px-6 pb-24 ${backdrop ? "" : "md:pt-32"}`}>
@@ -278,13 +278,13 @@ function FilmView({ film }: { film: Movie }) {
                 </span>
               ))}
             </p>
-            <h1 className="mt-3 font-serif text-4xl lg:text-[56px] font-semibold leading-[1.02] tracking-tight text-balance [text-shadow:0_2px_24px_rgb(0_0_0/0.45)]">
+            <h1 className="mt-3 font-serif text-4xl lg:text-[56px] font-semibold leading-[1.02] tracking-tight text-balance [text-shadow:0_2px_24px_rgb(0_0_0/0.6)]">
               {film.title}
             </h1>
             <FilmHighlights film={film} directors={directors} />
 
             {credits.data?.tagline && (
-              <p className="mt-7 font-serif text-lg italic text-foreground/60 max-w-2xl">“{credits.data.tagline}”</p>
+              <p className="mt-7 text-sm uppercase tracking-[0.16em] text-brand-orange max-w-2xl">{credits.data.tagline}</p>
             )}
             {film.overview && (
               <p className={`${credits.data?.tagline ? "mt-3" : "mt-7"} text-base leading-[1.75] text-foreground/80 max-w-2xl`}>{film.overview}</p>

@@ -199,7 +199,7 @@ function SeriesView({ series }: { series: Series }) {
             </p>
             <h1 className="mt-3 font-serif text-3xl sm:text-5xl font-semibold leading-[1.05] tracking-tight">{series.name}</h1>
             {details.data?.tagline && (
-              <p className="mt-4 font-serif text-lg italic text-brand-slate">“{details.data.tagline}”</p>
+              <p className="mt-4 text-xs md:text-sm uppercase tracking-[0.16em] text-brand-orange">{details.data.tagline}</p>
             )}
             {series.overview && (
               <p className="hidden md:block mt-6 text-base leading-[1.75] text-foreground/80 max-w-2xl">{series.overview}</p>
