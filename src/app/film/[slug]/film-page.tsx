@@ -57,7 +57,7 @@ import { addToWatchlist, removeFromWatchlist } from "@/lib/services/watchlist-se
 import type { MovieReview, ReviewRequest } from "@/lib/types/review";
 import { canRate, isReleased, rateLockLabel, type Movie } from "@/types/movie";
 import { runtimeLabel, shortDate, todayIso } from "@/utils/format";
-import { sceneImage } from "@/utils/poster";
+import { sceneFocus, sceneImage } from "@/utils/poster";
 import { toRating } from "@/utils/rating";
 import type { MovieStats, RottenTomatoes } from "@/lib/services/movie-service";
 import { franchiseHref } from "@/utils/franchise-link";
@@ -160,6 +160,7 @@ function FilmView({ film }: { film: Movie }) {
   const directors = credits.data?.directors ?? [];
   // a mesma cena no desktop e no celular, para o navegador baixar uma só
   const { src: backdrop, quality: backdropQuality } = sceneImage(credits.data?.backdropPath, "page");
+  const focus = sceneFocus(film.slug);
   const runtime = credits.data?.runtime ? runtimeLabel(credits.data.runtime) : null;
 
   const poster = (
@@ -236,22 +237,24 @@ function FilmView({ film }: { film: Movie }) {
         )}
       </MobileFilmHeader>
 
-      {/* imagem de fundo: uma cena do filme na largura do conteúdo, viva em cima e desbotando onde entra o texto */}
-      <div className="hidden md:block relative max-w-[1400px] mx-auto h-[560px] lg:h-[700px] -mb-[220px] lg:-mb-[280px] [mask-image:linear-gradient(to_right,transparent,black_12%,black_88%,transparent)]">
+      {/* imagem de fundo: uma cena do filme, desbotando para o fundo da página */}
+      <div className="hidden md:block relative overflow-hidden h-[460px] lg:h-[580px] -mb-[260px] lg:-mb-[340px]">
         {backdrop && (
-          <Image
-            src={backdrop}
-            alt=""
-            fill
-            priority
-            sizes="(min-width: 1400px) 1400px, 100vw"
-            quality={backdropQuality}
-            className="object-cover object-[center_25%]"
-          />
+          <div className={`absolute inset-x-0 bottom-0 ${focus.frame}`}>
+            <Image
+              src={backdrop}
+              alt=""
+              fill
+              priority
+              sizes="100vw"
+              quality={backdropQuality}
+              className={`object-cover ${focus.position}`}
+            />
+          </div>
         )}
-        {/* só o terço de baixo vai para o fundo; a vinheta fecha a tela de cinema */}
-        <div className="absolute inset-0 bg-linear-to-t from-background from-10% via-background/50 via-35% to-transparent to-65%" />
-        <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_center,transparent_55%,var(--color-background)_100%)] opacity-60" />
+        {/* desbota para o fundo embaixo e nas laterais, como uma tela de cinema; em cima a cena fica quase inteira */}
+        <div className="absolute inset-0 bg-linear-to-t from-background from-5% via-background/55 via-45% to-transparent to-85%" />
+        <div className="absolute inset-0 bg-linear-to-r from-background via-transparent to-background opacity-60" />
       </div>
 
       <div className={`relative max-w-[1180px] mx-auto px-6 pb-24 ${backdrop ? "" : "md:pt-32"}`}>

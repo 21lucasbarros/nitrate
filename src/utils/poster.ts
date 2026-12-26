@@ -52,6 +52,24 @@ const SCENES = {
   faded: { size: "w1280", quality: 75 },
 } as const;
 
+/*
+ * o recorte da cena na página do filme: por padrão, o terço de cima (onde costumam estar os rostos).
+ * Filmes com o assunto mais embaixo na cena sobem a cena: `frame` estica o quadro para cima da página
+ * (o topo da cena sai da tela) e `position` mostra a parte de baixo, senão o assunto fica atrás do título.
+ * Mudar só o `position` não basta em telas de notebook, onde a cena cabe inteira na altura e não sobra
+ * nada para recortar. As classes ficam escritas inteiras para o Tailwind gerar
+ */
+type SceneFocus = { frame: string; position: string };
+const DEFAULT_FOCUS: SceneFocus = { frame: "top-0", position: "object-[center_25%]" };
+const SCENE_FOCUS: Record<string, SceneFocus> = {
+  // o Superman e o Krypto olhando a Terra, no pé da cena
+  "superman-2025": { frame: "-top-[45%]", position: "object-[center_80%]" },
+};
+
+export function sceneFocus(slug: string | null): SceneFocus {
+  return (slug && SCENE_FOCUS[slug]) || DEFAULT_FOCUS;
+}
+
 /** cena de fundo de uma página para o next/image: src e quality de acordo com o destaque */
 export function sceneImage(path: string | null | undefined, kind: SceneKind): SceneImage {
   const { size, quality } = SCENES[kind];
