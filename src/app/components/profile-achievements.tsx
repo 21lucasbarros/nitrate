@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { CheckCircleIcon, CircleNotchIcon, CrownIcon, EyeIcon, EyeSlashIcon, HeartIcon, InfoIcon, TrophyIcon } from "@phosphor-icons/react";
@@ -12,7 +12,7 @@ import { useFetch } from "@/lib/hooks/use-fetch";
 import { getUserAchievements, setAchievementHidden, setRelicsHidden } from "@/lib/services/person-service";
 import { isRelic, isSuperfan, isUniverseInProgress, type Achievement, type ProfileAchievement } from "@/types/person";
 import { franchiseHref } from "@/utils/franchise-link";
-import { achievementSubjectHref, personHref } from "@/utils/person-link";
+import { achievementSubjectHref } from "@/utils/person-link";
 import { backdropUrl } from "@/utils/poster";
 import { achievementRelic, rarityLabel } from "@/utils/relics";
 
@@ -126,8 +126,8 @@ export function ProfileAchievements({
               key={achievement.id}
               className={`flex items-center gap-4 p-4 rounded-lg bg-surface ring-1 ${achievement.hidden ? "ring-foreground/5" : "ring-brand-orange/20"}`}
             >
-              <Link
-                href={personHref({ tmdbId: achievement.person.tmdbId ?? 0, slug: achievement.person.slug })}
+              <SubjectLink
+                href={achievementSubjectHref(achievement)}
                 className={`group relative shrink-0 transition-opacity ${achievement.hidden ? "opacity-40" : ""}`}
               >
                 <PersonPhoto
@@ -139,19 +139,19 @@ export function ProfileAchievements({
                 <span className="absolute -bottom-1 -right-1 flex items-center justify-center size-6 rounded-full bg-brand-orange text-background ring-2 ring-surface">
                   <TrophyIcon size={13} weight="fill" />
                 </span>
-              </Link>
+              </SubjectLink>
               <div className="min-w-0 flex-1">
                 <p
                   className={`text-[11px] font-bold tracking-[0.15em] uppercase ${achievement.hidden ? "text-brand-slate/60" : "text-brand-orange"}`}
                 >
                   {achievement.hidden ? "Fora do perfil" : "Filmografia completa"}
                 </p>
-                <Link
-                  href={personHref({ tmdbId: achievement.person.tmdbId ?? 0, slug: achievement.person.slug })}
+                <SubjectLink
+                  href={achievementSubjectHref(achievement)}
                   className="mt-0.5 block font-semibold leading-tight truncate hover:text-brand-orange transition-colors"
                 >
                   {achievement.person.name}
-                </Link>
+                </SubjectLink>
                 <p className="mt-1 text-xs text-brand-slate">
                   Todos os {achievement.films} filmes · {achievedOn(achievement.achievedAt)}
                 </p>
@@ -217,7 +217,7 @@ export function RelicCard({
     >
       <div className={`transition-opacity ${offProfile ? "opacity-50" : ""}`}>
         {/* a cena da relíquia como capa; a geral, sem cena, fica com a cor e o ícone */}
-        <Link href={href} title={relic.image?.alt ?? franchise.name} className="relative block aspect-[16/7] overflow-hidden">
+        <SubjectLink href={href} title={relic.image?.alt ?? franchise.name} className="relative block aspect-[16/7] overflow-hidden">
           {scene ? (
             <Image
               src={scene}
@@ -238,7 +238,7 @@ export function RelicCard({
               {tier}
             </span>
           )}
-        </Link>
+        </SubjectLink>
         <div className="px-4 pb-4">
           <p
             className={`text-[10px] font-bold tracking-[0.2em] uppercase ${offProfile || inProgress ? "text-brand-slate/60" : tone.text}`}
@@ -255,9 +255,9 @@ export function RelicCard({
                     : "Relíquia"}{" "}
             · {franchise.name}
           </p>
-          <Link href={href} className="mt-1 block font-serif text-xl font-semibold leading-tight text-balance hover:underline underline-offset-4">
+          <SubjectLink href={href} className="mt-1 block font-serif text-xl font-semibold leading-tight text-balance hover:underline underline-offset-4">
             {relic.name}
-          </Link>
+          </SubjectLink>
           <p className="mt-1.5 text-[13px] leading-snug text-foreground/60 line-clamp-2">{relic.description}</p>
           {chapters.length > 0 && (
             <div className="mt-4">
@@ -268,12 +268,12 @@ export function RelicCard({
                 {chapters.map((chapter) => (
                   <li key={chapter.id} className="flex items-center gap-2 text-[13px]">
                     <CheckCircleIcon size={14} weight="fill" aria-label="concluído" className={`shrink-0 ${tone.text}`} />
-                    <Link
+                    <SubjectLink
                       href={chapter.person.slug ? franchiseHref({ slug: chapter.person.slug }) : href}
                       className="min-w-0 flex-1 truncate hover:underline underline-offset-4"
                     >
                       {chapter.person.name}
-                    </Link>
+                    </SubjectLink>
                     <span className="shrink-0 text-[11px] text-brand-slate">{achievedOn(chapter.achievedAt)}</span>
                   </li>
                 ))}
@@ -386,7 +386,7 @@ function SuperfanCard({
       <div
         className={`relative flex flex-col items-center gap-5 p-5 text-center sm:flex-row sm:items-center sm:p-6 sm:text-left ${hidden ? "opacity-50" : ""}`}
       >
-        <Link href={href} className="relative shrink-0">
+        <SubjectLink href={href} className="relative shrink-0">
           {userSubject ? (
             <Avatar name={person.name} username={person.username!} avatar={person.avatar} size="xl" />
           ) : (
@@ -401,15 +401,15 @@ function SuperfanCard({
           <span className="absolute -right-2 -top-2 flex size-9 items-center justify-center rounded-full bg-amber-300 text-background ring-4 ring-surface shadow-lg">
             <CrownIcon size={18} weight="fill" />
           </span>
-        </Link>
+        </SubjectLink>
 
         <div className="min-w-0 flex-1">
           <p className="text-[10px] font-bold uppercase tracking-[0.3em] text-amber-300">
             {hidden ? "Fora do perfil" : "Certificado de maior fã"}
           </p>
-          <Link href={href} className="mt-1 block truncate text-2xl font-bold hover:text-amber-300 transition-colors">
+          <SubjectLink href={href} className="mt-1 block truncate text-2xl font-bold hover:text-amber-300 transition-colors">
             {person.name}
-          </Link>
+          </SubjectLink>
           <p className="mt-1.5 text-sm text-brand-slate">{line}</p>
           <div className="mt-3 flex flex-wrap items-center justify-center gap-x-3 gap-y-1.5 sm:justify-start">
             <span className="inline-flex items-center gap-0.5 text-amber-300" aria-label="cinco corações de fã">
@@ -466,6 +466,19 @@ const USER_FAN_LINES: ((films: number) => string)[] = [
 function fanLine(achievement: Achievement): string {
   const lines = achievement.person.username ? USER_FAN_LINES : PERSON_FAN_LINES;
   return lines[achievement.id % lines.length](achievement.films);
+}
+
+/** o link para o assunto da conquista; sem endereço (pessoa sem slug e sem id), o mesmo conteúdo, sem link */
+function SubjectLink({ href, className, title, children }: { href: string | null; className?: string; title?: string; children: ReactNode }) {
+  return href ? (
+    <Link href={href} className={className} title={title}>
+      {children}
+    </Link>
+  ) : (
+    <span className={className} title={title}>
+      {children}
+    </span>
+  );
 }
 
 /** "21 nov. 2026" */

@@ -4,7 +4,7 @@ import { describe } from "@/lib/seo";
 import type { MovieCredits, MovieStats } from "@/lib/services/movie-service";
 import type { Movie } from "@/types/movie";
 import { filmHref } from "@/utils/movie-link";
-import { personHref } from "@/utils/person-link";
+import { personCanonicalHref } from "@/utils/person-link";
 import { backdropUrl, posterUrl } from "@/utils/poster";
 import { JsonLd } from "@/app/components/json-ld";
 import { getFilm, getFilmCredits, getFilmStats } from "./data";
@@ -57,15 +57,20 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 
 /** Dados estruturados do filme (schema.org/Movie): o que o Google usa para entender e destacar a página. */
 function movieJsonLd(movie: Movie, credits: MovieCredits | null, stats: MovieStats | null) {
+  // só o endereço canônico (o do slug): sem slug, a pessoa entra só com o nome
+  const personUrl = (person: { slug: string | null }) => {
+    const path = personCanonicalHref(person);
+    return path ? `${SITE_URL}${path}` : undefined;
+  };
   const directors = credits?.directors.length
-    ? credits.directors.map((person) => ({ "@type": "Person", name: person.name, url: `${SITE_URL}${personHref(person)}` }))
+    ? credits.directors.map((person) => ({ "@type": "Person", name: person.name, url: personUrl(person) }))
     : movie.director
       ? movie.director.split(", ").map((name) => ({ "@type": "Person", name }))
       : undefined;
   const actors = credits?.cast.slice(0, 10).map((person) => ({
     "@type": "Person",
     name: person.name,
-    url: `${SITE_URL}${personHref(person)}`,
+    url: personUrl(person),
   }));
 
   return {
